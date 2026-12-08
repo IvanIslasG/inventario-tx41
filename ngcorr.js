@@ -447,7 +447,7 @@ function ngcLapiz(cat){
 Object.assign(window,{ngcEditar,ngcPanel,ngcRevertir,ngcSync,ngcNombre,ngcConectar,ngcDesconectar,ngcLapiz});
 
 /* ---------- arranque ---------- */
-function iniciar(){ bump(); cargarRemoto(true); if(Object.keys(cola).length && hayTokenGuardado() && !tokenCifrado()) { tokenSesion=(lsGet(K.tok,{})||{}).t||null; sincronizar(); } }
+function iniciar(){ estilos(); bump(); cargarRemoto(true); if(Object.keys(cola).length && hayTokenGuardado() && !tokenCifrado()) { tokenSesion=(lsGet(K.tok,{})||{}).t||null; sincronizar(); } }
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",iniciar); else iniciar();
 // los datos (DB) llegan después: reintenta refresco cuando existan
 let _n=0; const _t=setInterval(()=>{ if(typeof DB!=="undefined"&&DB&&DB.nombresGenericos){ clearInterval(_t); refrescar(); } else if(++_n>60) clearInterval(_t); },500);

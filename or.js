@@ -17,6 +17,165 @@ const ESTADOS_OR = {
   revisar:   { label: "Revisar",    color: "#c0392b", bg: "#fdeaea" }
 };
 
+
+/* ================= Estilos del módulo OR (prefijo or-) ================= */
+const OR_CSS = `
+.or{--or-ink:var(--ink,#0f1b2d);--or-mut:var(--muted,#5b6b80);--or-pri:var(--primary,#0a4ea3);--or-tint:#eaf1fb;--or-hover:#f1f5fa;--or-line:#e6ebf1;
+    color:var(--or-ink);animation:orIn .26s ease-out both}
+.or *{box-sizing:border-box}
+@keyframes orIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes orFade{from{opacity:0}to{opacity:1}}
+.or-wrap{max-width:880px;margin:0 auto}
+.or-crumb{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:12.5px;color:var(--or-mut);flex-wrap:wrap}
+.or-crumb button{border:0;background:none;color:var(--or-mut);padding:3px 7px;border-radius:6px;font-weight:500;transition:background .15s,color .15s}
+.or-crumb button:hover{background:var(--or-tint);color:var(--or-pri)}
+.or-crumb b{color:var(--or-ink);font-weight:600;padding:3px 4px}
+.or-crumb .sep{opacity:.5}
+.or-crumb .sp{margin-left:auto;display:flex;gap:6px}
+.or-head{margin:0 0 16px}
+.or-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--or-pri);margin-bottom:6px}
+.or-head h1{margin:0 0 3px;font-size:21px;font-weight:650;letter-spacing:-.3px}
+.or-head p{margin:0;color:var(--or-mut);font-size:13px}
+.or-search{position:relative}
+.or-search svg{position:absolute;left:12px;top:50%;width:15px;height:15px;transform:translateY(-50%);stroke:var(--or-mut);fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.or-search input,.or-in,.or-sel{height:36px;border:1px solid var(--or-line);border-radius:9px;background:#fff;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
+.or-search input{width:100%;padding:0 12px 0 35px}
+.or-in{padding:0 10px;width:72px;text-align:center}
+.or-sel{padding:0 10px}
+.or-search input:focus,.or-in:focus,.or-sel:focus{outline:0;border-color:var(--or-pri);box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+.or-lab{font-size:11.5px;font-weight:600;color:var(--or-mut);margin:18px 2px 8px;letter-spacing:.3px;text-transform:uppercase}
+.or-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px;margin-top:14px}
+.or-tile{position:relative;display:flex;flex-direction:column;gap:2px;text-align:left;padding:11px 13px;border:0;border-radius:10px;background:#fff;
+    box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);transition:box-shadow .15s,background .15s,transform .15s;animation:orIn .28s ease-out both}
+.or-tile:hover{background:var(--or-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.or-tile:active{transform:scale(.99)}
+.or-tile:focus-visible,.or-area:focus-visible{outline:2px solid var(--or-pri);outline-offset:2px}
+.or-tile .k{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px}
+.or-tile .n{font-size:12px;color:var(--or-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.or-tile .b,.or-area .b{font-size:10.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#e5f4ec;color:#166a3d;white-space:nowrap}
+.or-tile .b{position:absolute;top:10px;right:11px}
+.or-tile.prog{box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(26,155,91,.35)}
+.or-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.or-area{position:relative;display:grid;grid-template-columns:38px 1fr auto;column-gap:12px;align-items:center;text-align:left;padding:13px 14px;border:0;border-radius:11px;
+    background:#fff;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);cursor:pointer;transition:box-shadow .15s,background .15s;animation:orIn .3s ease-out both}
+.or-area:hover{background:var(--or-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.or-area .ic{width:38px;height:38px;border-radius:9px;background:var(--or-tint);color:var(--or-pri);display:grid;place-items:center;transition:background .15s,color .15s}
+.or-area:hover .ic{background:var(--or-pri);color:#fff}
+.or-area .ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.or-area .an{font-weight:600;font-size:14px}
+.or-area .am{font-size:12px;color:var(--or-mut);font-variant-numeric:tabular-nums}
+.or-area.all{grid-column:1 / -1;background:var(--or-pri);box-shadow:0 2px 8px rgba(10,78,163,.28)}
+.or-area.all:hover{background:#0b5fc4}
+.or-area.all .ic{background:rgba(255,255,255,.16);color:#fff}
+.or-area.all .an{color:#fff}.or-area.all .am{color:rgba(255,255,255,.8)}
+.or-tools{margin-top:22px;padding:14px 16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06)}
+.or-tools h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--or-mut);text-transform:uppercase;letter-spacing:.4px}
+.or-tools p{margin:0 0 10px;font-size:12.5px;color:var(--or-mut)}
+.or-chipsr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.or-chipsr span{font-size:11px;font-weight:600;background:#e5f4ec;color:#166a3d;border-radius:99px;padding:2px 9px}
+.or-btns{display:flex;gap:6px;flex-wrap:wrap}
+.or-btn{height:34px;padding:0 13px;border:0;border-radius:8px;background:#fff;color:var(--or-ink);font-weight:600;font-size:12.5px;box-shadow:0 0 0 1px rgba(15,27,45,.1);transition:background .15s,color .15s,box-shadow .15s}
+.or-btn:hover{background:var(--or-tint);color:var(--or-pri);box-shadow:0 0 0 1px rgba(10,78,163,.3)}
+.or-btn.pri{background:var(--or-pri);color:#fff;box-shadow:none}.or-btn.pri:hover{background:#073a7a;color:#fff}
+.or-btn.dng{color:#b42318}.or-btn.dng:hover{background:#fdecea;color:#b42318;box-shadow:0 0 0 1px rgba(180,35,24,.3)}
+/* panel de trabajo */
+.or-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.or-field{display:flex;flex-direction:column;gap:4px}
+.or-field>span{font-size:10.5px;font-weight:600;color:var(--or-mut);text-transform:uppercase;letter-spacing:.4px}
+.or-bar .or-search{flex:1 1 260px;min-width:200px}
+.or-bar .or-grow{flex:1 1 260px;min-width:200px}
+.or-areatag{align-self:flex-end;height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:9px;background:var(--or-tint);color:var(--or-pri);font-weight:600;font-size:12.5px}
+.or-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.or-chip{position:relative;cursor:pointer;user-select:none}
+.or-chip input{position:absolute;opacity:0;pointer-events:none}
+.or-chip span{display:inline-block;padding:5px 11px;border-radius:99px;background:#fff;color:var(--or-mut);font-size:12.5px;font-weight:500;box-shadow:0 0 0 1px rgba(15,27,45,.09);transition:background .15s,color .15s,box-shadow .15s}
+.or-chip:hover span{color:var(--or-ink)}
+.or-chip input:checked+span{background:var(--or-tint);color:var(--or-pri);box-shadow:0 0 0 1px rgba(10,78,163,.35);font-weight:600}
+.or-chip input:focus-visible+span{outline:2px solid var(--or-pri);outline-offset:2px}
+.or-chips .or-sel{height:32px}
+.or-chips .or-end{margin-left:auto;display:flex;gap:6px}
+.or-sum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12px;color:var(--or-mut)}
+.or-sum #orResumen{background:var(--or-tint);color:var(--or-pri);font-weight:600;border-radius:99px;padding:3px 11px}
+.or-main{display:flex;align-items:flex-start;gap:12px}
+#orNGSidebar.or-side{width:208px;flex-shrink:0;position:sticky;top:8px;max-height:calc(100vh - 120px);overflow-y:auto;overflow-x:hidden;background:#fff;border-radius:12px;
+    box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);display:flex;flex-direction:column}
+.or-side-h{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.or-side-h b{font-size:11px;font-weight:600;color:var(--or-mut);text-transform:uppercase;letter-spacing:.4px}
+.or-side-h button{border:0;background:none;font-size:11.5px;color:var(--or-pri);padding:2px 4px;border-radius:5px}
+.or-side-h button:hover{background:var(--or-tint)}
+.or-side-h button.m{color:var(--or-mut)}
+.or-side-s{padding:0 10px 8px}
+.or-side-s input{-webkit-appearance:none;appearance:none;width:100%;min-width:0;max-width:100%;height:30px;padding:0 9px;border:1px solid var(--or-line);border-radius:8px;font:inherit;font-size:12px}
+.or-side-s input:focus{outline:0;border-color:var(--or-pri);box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+.or-side-s .solo{width:100%;margin-bottom:6px;height:30px;border:0;border-radius:8px;background:var(--or-tint);color:var(--or-pri);font-weight:600;font-size:12px;transition:background .15s}
+.or-side-s .solo:hover{background:#dbe7f8}
+.or-card{background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);overflow:hidden}
+.or-card-h{display:flex;align-items:center;gap:10px;padding:11px 16px}
+.or-card-h h2{margin:0;font-size:14.5px;font-weight:600}
+.or-pill{font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--or-tint);color:var(--or-pri)}
+#orTable{border-collapse:separate;border-spacing:0}
+#orTable th{background:#f8fafc;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--or-mut);padding:8px 10px;border-bottom:1px solid #edf1f6;cursor:pointer;position:sticky;top:0;z-index:2;transition:color .15s}
+#orTable th:hover{color:var(--or-pri)}
+#orTable th.or-thaux{background:#eaf1fb;color:var(--or-pri)}
+#orTable th.or-thd{background:var(--or-pri);color:#fff}
+#orTable th.or-thx{position:sticky;right:0;z-index:4;background:#fdf6e6;color:#8a5200;box-shadow:-6px 0 8px -6px rgba(15,27,45,.18)}
+#orTable td{padding:7px 10px;border-bottom:1px solid #f1f4f8;font-size:13px}
+#orTable tbody tr{transition:background .12s}
+#orTable tbody tr:hover{background:var(--or-hover)}
+#orTable td.cat{font-weight:600;color:var(--or-pri)}
+#orTable td.or-aux{background:#f3f8ff;font-weight:650}
+#orTable td.or-d{background:#eaf1fb;color:var(--or-pri);font-weight:700}
+#orTable td.or-x{position:sticky;right:0;z-index:3;box-shadow:-6px 0 8px -6px rgba(15,27,45,.18)}
+#orTable input.or-xs{width:68px;text-align:right;padding:4px 7px;border:1px solid var(--or-line);border-radius:7px;background:#fff;font:inherit;transition:border-color .15s,box-shadow .15s}
+#orTable input.or-obs{min-width:110px;padding:4px 8px;border:1px solid transparent;border-radius:7px;background:transparent;font:inherit;transition:border-color .15s,background .15s}
+#orTable input.or-obs:hover{border-color:var(--or-line)}
+#orTable input.or-xs:focus,#orTable input.or-obs:focus{outline:0;border-color:var(--or-pri);background:#fff;box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+#orTable tbody.fade tr{animation:orFade .22s ease-out both}
+/* resumen */
+.or-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.or-stat{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06)}
+.or-stat .v{font-size:26px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--or-pri);line-height:1.1}
+.or-stat .l{font-size:12px;color:var(--or-mut);margin-top:3px}
+.or-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.or-form label{display:block;font-size:10.5px;font-weight:600;color:var(--or-mut);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+.or-form input{width:100%;height:42px;padding:0 13px;border:1px solid var(--or-line);border-radius:10px;font:inherit;font-size:15px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.or-form input:focus{outline:0;border-color:var(--or-pri);box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+.or-form input.num{font-weight:650;color:var(--or-pri)}
+.or-form .or-gen{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.or-form .or-gen button{border:0;background:#fff;color:var(--or-mut);font-size:11.5px;font-weight:500;padding:3px 10px;border-radius:99px;box-shadow:0 0 0 1px rgba(15,27,45,.1);transition:background .15s,color .15s,box-shadow .15s}
+.or-form .or-gen button:hover{color:var(--or-pri);background:var(--or-tint)}
+.or-form .or-gen button.on{background:var(--or-pri);color:#fff;box-shadow:none}
+.or-ruta{display:flex;align-items:center;gap:10px;padding:11px 14px;margin-bottom:16px;border-radius:10px;background:var(--or-tint);color:var(--or-pri)}
+.or-ruta small{display:block;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;opacity:.8}
+.or-ruta div{font-size:13px;font-weight:600;color:var(--or-ink)}
+.or-ruta svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.or-list{max-height:340px;overflow:auto}
+.or-list table{width:100%;border-collapse:collapse}
+.or-list th{position:sticky;top:0;background:#f8fafc;padding:8px 12px;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--or-mut);text-align:left}
+.or-list td{padding:7px 12px;border-bottom:1px solid #f1f4f8;font-size:12.5px}
+.or-list td.c{font-family:ui-monospace,Consolas,monospace;font-weight:600;color:var(--or-pri);white-space:nowrap}
+.or-list td.q{text-align:center;font-weight:650;color:var(--or-pri);font-variant-numeric:tabular-nums}
+.or-list td.o{color:var(--or-mut);font-style:italic;font-size:12px}
+.or-list tbody tr:hover{background:var(--or-hover)}
+.or-go{width:100%;height:46px;border:0;border-radius:11px;background:linear-gradient(180deg,#0d5bb8,#0a4ea3);color:#fff;font-weight:600;font-size:14.5px;box-shadow:0 1px 2px rgba(5,30,70,.3),inset 0 1px 0 rgba(255,255,255,.15);transition:background .15s,transform .1s}
+.or-go:hover{background:linear-gradient(180deg,#0b52a6,#073a7a)}.or-go:active{transform:translateY(1px)}
+@media (max-width:768px){#orNGSidebar.or-side{display:none!important}.or-main{display:block}.or-form{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.or,.or *{animation:none !important;transition:none !important}}
+`;
+const OR_ICON={
+  Herramientas:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.4 2.4-2.1-.6-.6-2.1z"/>',
+  "Misceláneos":'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  "Papelería":'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5"/>',
+  Cables:'<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>',
+  "Ropa y Calzado":'<path d="M8 4l-5 3 2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+  Baja:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  Todas:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'
+};
+function _orCss(){ if(document.getElementById("orStyle")) return; const st=document.createElement("style"); st.id="orStyle"; st.textContent=OR_CSS; document.head.appendChild(st); }
+const _orSearchSvg='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+const _orEsc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+
 // ── Persistencia OR en localStorage ──────────────────────────────────────────
 const _OR_LS_KEY = () => `or_tx41_${orAlm}`;
 const _OR_CFG_KEY = "or_tx41_config";
@@ -253,49 +412,25 @@ function modOR(){
 
 // ── PASO 1: Selección de almacén ─────────────────────────────────────────────
 function _tplPaso1Alm(alms){
+  _orCss();
   var tarjetas = "";
   for(var i=0; i<alms.length; i++){
     var alm = alms[i];
     var avance = _orTieneAvance(alm);
-    var bg = avance ? "#f0fdf4" : "white";
-    var bc = avance ? "#86efac" : "var(--line)";
-    var subTexto = avance ? ("EN PROGRESO &middot; " + avance + " editados") : almName(alm);
-    var subColor = avance ? "#16a34a" : "var(--muted)";
-
     tarjetas +=
-      "<button data-alm=\"" + alm + "\" onclick=\"_mostrarBienvenidaOR('" + alm + "')\"" +
-      " style=\"display:flex;flex-direction:column;align-items:flex-start;" +
-      "gap:3px;padding:12px 14px;background:" + bg + ";border:1.5px solid " + bc + ";" +
-      "border-radius:11px;cursor:pointer;text-align:left;width:100%;" +
-      "font-family:inherit;transition:border-color .15s\"" +
-      " onmouseover=\"this.style.borderColor='var(--primary)'\"" +
-      " onmouseout=\"this.style.borderColor='" + bc + "'\">" +
-      "<span style=\"font-size:14px;font-weight:700;color:var(--ink)\">" + alm + "</span>" +
-      "<span style=\"font-size:10px;color:" + subColor + "\">" + subTexto + "</span>" +
-      "</button>";
+      "<button class=\"or-tile" + (avance?" prog":"") + "\" data-alm=\"" + alm + "\" onclick=\"_mostrarBienvenidaOR('" + alm + "')\" style=\"animation-delay:" + (Math.min(i,24)*14) + "ms\">" +
+      (avance ? "<span class=\"b\">" + avance + " editados</span>" : "") +
+      "<span class=\"k\">" + alm + "</span>" +
+      "<span class=\"n\">" + _orEsc(almName(alm)) + "</span></button>";
   }
-
   return (
-    "<div style=\"display:flex;flex-direction:column;align-items:center;justify-content:center;" +
-    "min-height:70vh;padding:32px 20px;text-align:center\">" +
-    "<div id=\"or-anim-wrap\" style=\"opacity:0;transform:translateY(20px);transition:all .6s ease\">" +
-    "<div style=\"font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;" +
-    "color:var(--muted);margin-bottom:10px\">Sistema de Inventario TX41</div>" +
-    "<div style=\"font-size:22px;font-weight:800;color:var(--primary);margin-bottom:6px\">Orden de Reabasto</div>" +
-    "<div style=\"font-size:14px;color:var(--ink);font-weight:500;margin-bottom:4px\">Telmex RNUM</div>" +
-    "<div style=\"font-size:12px;color:var(--muted)\">" + almName(DIST()) + " &middot; " + DIST() + "</div>" +
-    "</div>" +
-    "<div id=\"or-menu-alm\" style=\"opacity:0;transform:translateY(16px);transition:all .5s ease;" +
-    "margin-top:28px;width:100%;max-width:720px\">" +
-    "<div style=\"font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px;" +
-    "text-transform:uppercase;letter-spacing:.5px\">&iquest;Con que almacen vas a trabajar?</div>" +
-    "<input type=\"search\" id=\"or-alm-search\" placeholder=\"Buscar almacen...\"" +
-    " style=\"width:100%;margin-bottom:14px;padding:9px 14px;border:1.5px solid var(--line);" +
-    "border-radius:10px;font-size:13px;font-family:inherit;outline:none\"" +
-    " oninput=\"_filtrarAlmMenu(this.value)\">" +
-    "<div id=\"or-alm-grid\" style=\"display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px\">" +
-    tarjetas +
-    "</div>" +
+    "<div class=\"or\"><div class=\"or-wrap\">" +
+    "<div class=\"or-head\"><div class=\"or-eyebrow\">Sistema auxiliar · TX41</div>" +
+    "<h1>Orden de Reabasto</h1>" +
+    "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + "</p></div>" +
+    "<div class=\"or-lab\" style=\"margin-top:8px\">¿Con qué almacén vas a trabajar?</div>" +
+    "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"or-alm-search\" placeholder=\"Buscar almacén por clave o nombre\" autocomplete=\"off\" oninput=\"_filtrarAlmMenu(this.value)\"></div>" +
+    "<div id=\"or-alm-grid\" class=\"or-tiles\">" + tarjetas + "</div>" +
     _tplOrHerramientas() +
     "</div></div>"
   );
@@ -307,66 +442,31 @@ function _tplOrHerramientas(){
   var ors   = _orTodasLasORs();
   var hay   = ors.length > 0;
   var total = _orTotalEditados();
-
-  var btn = function(txt, fn, color, borde){
-    return "<button onclick=\"" + fn + "\" style=\"flex:1;min-width:150px;padding:9px;background:white;" +
-           "border:1.5px solid " + (borde||"var(--line)") + ";border-radius:10px;font-size:12px;" +
-           "font-weight:600;cursor:pointer;font-family:inherit;color:" + (color||"var(--primary)") + "\">" +
-           txt + "</button>";
-  };
-
+  var btn = function(txt, fn, cls){ return "<button class=\"or-btn " + (cls||"") + "\" onclick=\"" + fn + "\">" + txt + "</button>"; };
   var cuerpo;
   if(hay){
-    var chips = ors.map(function(o){
-      return "<span style=\"font-size:10.5px;font-weight:700;background:#f0fdf4;color:#16a34a;" +
-             "border:1px solid #86efac;border-radius:99px;padding:2px 8px\">" +
-             o.alm + " &middot; " + o.n + "</span>";
-    }).join("");
+    var chips = ors.map(function(o){ return "<span>" + o.alm + " · " + o.n + "</span>"; }).join("");
     cuerpo =
-      "<div style=\"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px\">" + chips + "</div>" +
-      "<div style=\"font-size:11.5px;color:var(--muted);margin-bottom:12px\">" +
-      total + " partidas editadas en " + ors.length + " almac&eacute;n(es), guardadas solo en este navegador.</div>" +
-      "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">" +
-      btn("&#8681; Respaldo en Excel", "_orExportarRespaldo()") +
-      btn("&#8681; Respaldo restaurable", "_orExportarRespaldoJSON()") +
-      btn("&#8679; Restaurar respaldo", "_orImportarRespaldo()") +
-      btn("Reiniciar todas las ORs", "_orReiniciarTodas()", "#dc2626", "#fca5a5") +
+      "<div class=\"or-chipsr\">" + chips + "</div>" +
+      "<p>" + total + " partidas editadas en " + ors.length + " almacén(es), guardadas solo en este navegador.</p>" +
+      "<div class=\"or-btns\">" +
+      btn("⇩ Respaldo en Excel", "_orExportarRespaldo()") +
+      btn("⇩ Respaldo restaurable", "_orExportarRespaldoJSON()") +
+      btn("⇧ Restaurar respaldo", "_orImportarRespaldo()") +
+      btn("Reiniciar todas las ORs", "_orReiniciarTodas()", "dng") +
       "</div>";
   } else {
     cuerpo =
-      "<div style=\"font-size:11.5px;color:var(--muted);margin-bottom:12px\">" +
-      "No hay avance guardado en este navegador. Si traes un respaldo en JSON, puedes cargarlo aqu&iacute;.</div>" +
-      "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">" +
-      btn("&#8679; Restaurar respaldo", "_orImportarRespaldo()") +
-      "</div>";
+      "<p>No hay avance guardado en este navegador. Si traes un respaldo en JSON, puedes cargarlo aquí.</p>" +
+      "<div class=\"or-btns\">" + btn("⇧ Restaurar respaldo", "_orImportarRespaldo()") + "</div>";
   }
-
-  return (
-    "<div style=\"margin-top:22px;padding:14px;background:var(--surface);border:1px solid var(--line);" +
-    "border-radius:12px;text-align:left\">" +
-    "<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;" +
-    "color:var(--muted);margin-bottom:8px\">" +
-    (hay ? "Avance guardado" : "Respaldos") + "</div>" +
-    cuerpo + "</div>"
-  );
+  return "<div class=\"or-tools\"><h3>" + (hay ? "Avance guardado" : "Respaldos") + "</h3>" + cuerpo + "</div>";
 }
 
 function _mostrarPaso1Alm(){
   const alms = consumosDisp();
-  const cfg  = _orCargarConfig();
-
   $("#moduleView").innerHTML = _tplPaso1Alm(alms);
-
-  requestAnimationFrame(() => {
-    setTimeout(() => {
-      const a = document.getElementById("or-anim-wrap");
-      if(a){ a.style.opacity="1"; a.style.transform="translateY(0)"; }
-    }, 80);
-    setTimeout(() => {
-      const m = document.getElementById("or-menu-alm");
-      if(m){ m.style.opacity="1"; m.style.transform="translateY(0)"; }
-    }, 450);
-  });
+  if(!/Mobi|Android/i.test(navigator.userAgent||"")){ const i=$("#or-alm-search"); if(i) i.focus(); }
 }
 
 function _orAreaTieneAvance(area){
@@ -391,6 +491,7 @@ function _filtrarAlmMenu(q){
 
 // ── PASO 2: Selección de área ─────────────────────────────────────────────────
 function _mostrarBienvenidaOR(almSeleccionado){
+  _orCss();
   if(almSeleccionado) orAlm = almSeleccionado;
   _orCargar();
 
@@ -409,65 +510,28 @@ function _mostrarBienvenidaOR(almSeleccionado){
       if(a === area) nMats++;
     });
     var enProg = _orAreaTieneAvance(area);
-    var bg = enProg ? "#f0fdf4" : "white";
-    var bc = enProg ? "#86efac" : "var(--line)";
     var areaEsc = area.replace(/'/g, "&#39;");
-    var rightLabel = enProg ? "EN PROGRESO" : (nMats + " materiales");
-    var rightColor = enProg ? "#16a34a" : "var(--muted)";
-
-    areasHtml += "<button onclick=\"_iniciarOR('" + areaEsc + "')\"" +
-      " style=\"display:flex;align-items:center;justify-content:space-between;" +
-      "gap:12px;padding:12px 18px;background:" + bg + ";border:1.5px solid " + bc + ";" +
-      "border-radius:11px;cursor:pointer;text-align:left;width:100%;" +
-      "font-family:inherit;transition:all .15s;font-size:14px;font-weight:600;color:var(--ink)\"" +
-      " onmouseover=\"this.style.borderColor='var(--primary)';this.style.color='var(--primary)'\"" +
-      " onmouseout=\"this.style.borderColor='" + bc + "';this.style.color='var(--ink)'\">" +
-      "<span>" + area + "</span>" +
-      "<span style=\"font-size:11px;font-weight:400;color:" + rightColor + "\">" + rightLabel + "</span>" +
+    areasHtml +=
+      "<button class=\"or-area\" onclick=\"_iniciarOR('" + areaEsc + "')\" style=\"animation-delay:" + (ai*35) + "ms\">" +
+      "<span class=\"ic\"><svg viewBox=\"0 0 24 24\">" + (OR_ICON[area]||OR_ICON.Baja) + "</svg></span>" +
+      "<span><div class=\"an\">" + area + "</div><div class=\"am\">" + nMats + " materiales</div></span>" +
+      (enProg ? "<span class=\"b\">En progreso</span>" : "<span></span>") +
       "</button>";
   }
+  areasHtml +=
+    "<button class=\"or-area all\" onclick=\"_iniciarOR('')\" style=\"animation-delay:" + (areasList.length*35) + "ms\">" +
+    "<span class=\"ic\"><svg viewBox=\"0 0 24 24\">" + OR_ICON.Todas + "</svg></span>" +
+    "<span><div class=\"an\">Todas las áreas</div><div class=\"am\">Vista completa</div></span><span></span></button>";
 
-  var headerHtml =
-    "<div id=\"or-bienvenida\" style=\"display:flex;flex-direction:column;align-items:center;" +
-    "min-height:70vh;padding:32px 20px;text-align:center\">" +
-    "<div style=\"align-self:flex-start;margin-bottom:16px\">" +
-    "<button onclick=\"_mostrarPaso1Alm()\" style=\"background:none;border:none;cursor:pointer;" +
-    "font-size:13px;color:var(--muted);font-family:inherit;padding:4px 0\">&lsaquo; Cambiar almacen</button>" +
-    "</div>" +
-    "<div id=\"or-anim-wrap\" style=\"opacity:0;transform:translateY(20px);transition:all .6s ease\">" +
-    "<div style=\"font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;" +
-    "color:var(--muted);margin-bottom:10px\">Orden de Reabasto &middot; " + orAlm + "</div>" +
-    "<div style=\"font-size:20px;font-weight:800;color:var(--primary);margin-bottom:4px\">" +
-    almName(orAlm) + "</div>" +
-    "<div style=\"font-size:12px;color:var(--muted)\">Telmex RNUM &middot; Almacen Distribuidor Puebla</div>" +
-    "</div>" +
-    "<div id=\"or-menu-areas\" style=\"opacity:0;transform:translateY(16px);transition:all .5s ease;" +
-    "margin-top:32px;width:100%;max-width:480px\">" +
-    "<div style=\"font-size:12px;font-weight:700;color:var(--muted);margin-bottom:14px;" +
-    "text-transform:uppercase;letter-spacing:.5px\">&iquest;Que area quieres trabajar?</div>" +
-    "<div style=\"display:flex;flex-direction:column;gap:8px\">" +
-    areasHtml +
-    "<button onclick=\"_iniciarOR('')\" style=\"display:flex;align-items:center;" +
-    "justify-content:space-between;padding:12px 18px;background:var(--primary);border:none;" +
-    "border-radius:11px;cursor:pointer;text-align:left;width:100%;font-family:inherit;" +
-    "font-size:14px;font-weight:700;color:white;margin-top:4px\">" +
-    "<span>Todas las areas</span>" +
-    "<span style=\"font-size:11px;font-weight:400;opacity:.8\">Vista completa</span>" +
-    "</button>" +
-    "</div></div></div>";
-
-  $("#moduleView").innerHTML = headerHtml;
-
-  requestAnimationFrame(function(){
-    setTimeout(function(){
-      var a = document.getElementById("or-anim-wrap");
-      if(a){ a.style.opacity="1"; a.style.transform="translateY(0)"; }
-    }, 80);
-    setTimeout(function(){
-      var m = document.getElementById("or-menu-areas");
-      if(m){ m.style.opacity="1"; m.style.transform="translateY(0)"; }
-    }, 450);
-  });
+  $("#moduleView").innerHTML =
+    "<div class=\"or\"><div class=\"or-wrap\">" +
+    "<div class=\"or-crumb\"><button onclick=\"_mostrarPaso1Alm()\">‹ Almacenes</button><span class=\"sep\">/</span><b>" + orAlm + "</b></div>" +
+    "<div class=\"or-head\"><div class=\"or-eyebrow\">Orden de Reabasto</div>" +
+    "<h1>" + _orEsc(almName(orAlm)) + "</h1>" +
+    "<p>" + orAlm + " · Telmex RNUM · " + _orEsc(almName(DIST())) + "</p></div>" +
+    "<div class=\"or-lab\" style=\"margin-top:4px\">¿Qué área quieres trabajar?</div>" +
+    "<div class=\"or-areas\">" + areasHtml + "</div>" +
+    "</div></div>";
 }
 
 function _iniciarOR(area){
@@ -476,91 +540,67 @@ function _iniciarOR(area){
 }
 
 function _tplPanelOR(orAlm, mCPM, mStk, areaSel){
+  _orCss();
+  var chip=function(id,txt){ return "<label class=\"or-chip\"><input type=\"checkbox\" id=\""+id+"\"><span>"+txt+"</span></label>"; };
   return (
-    "<div class=\"controls\" style=\"flex-wrap:wrap;align-items:center\">" +
-    "<button class=\"btn btn-outline btn-sm\" onclick=\"_mostrarPaso1Alm()\">&lsaquo; Almacenes</button>" +
-    "<button class=\"btn btn-outline btn-sm\" onclick=\"_mostrarBienvenidaOR()\">&lsaquo; Areas</button>" +
-    "<span style=\"font-weight:700;color:var(--primary);font-size:13px\">" + orAlm + " &middot; " + almName(orAlm) + "</span>" +
-    "<button class=\"btn btn-outline btn-sm\" style=\"color:var(--rojo,#dc2626)\" onclick=\"_orReiniciar()\">&#8634; Reiniciar</button>" +
-    "<button class=\"btn btn-outline btn-sm\" onclick=\"if(typeof ngcPanel==='function')ngcPanel()\">&#127991; Correcciones NG</button>" +
+    "<div class=\"or\">" +
+    "<div class=\"or-crumb\">" +
+    "<button onclick=\"_mostrarPaso1Alm()\">‹ Almacenes</button><span class=\"sep\">/</span>" +
+    "<button onclick=\"_mostrarBienvenidaOR()\">‹ Áreas</button><span class=\"sep\">/</span>" +
+    "<b>" + orAlm + " · " + _orEsc(almName(orAlm)) + "</b>" +
+    "<span class=\"sp\">" +
+    "<button class=\"or-btn dng\" onclick=\"_orReiniciar()\">↺ Reiniciar</button>" +
+    "<button class=\"or-btn\" onclick=\"if(typeof ngcPanel==='function')ngcPanel()\">🏷 Correcciones NG</button>" +
+    "</span></div>" +
+    "<div class=\"or-bar\">" +
+    "<div class=\"or-field\"><span>CPM (meses)</span><input class=\"or-in\" type=\"number\" id=\"orMCPM\" value=\"" + mCPM + "\" min=\"1\" max=\"24\" step=\"1\"></div>" +
+    "<div class=\"or-field\"><span>Stock obj.</span><input class=\"or-in\" type=\"number\" id=\"orMS\" value=\"" + mStk + "\" min=\"0.5\" max=\"12\" step=\"0.5\"></div>" +
+    "<span class=\"or-areatag\">Área: " + (areaSel || "Todas") + "</span>" +
+    "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"orSearch\" placeholder=\"Buscar catálogo o descripción\" autocomplete=\"off\"></div>" +
     "</div>" +
-    "<div class=\"controls\" style=\"flex-wrap:wrap;margin-top:6px;align-items:center\">" +
-    "<label class=\"chk\">CPM (meses) <input type=\"number\" id=\"orMCPM\" value=\"" + mCPM + "\" min=\"1\" max=\"24\" step=\"1\" style=\"width:58px\"></label>" +
-    "<label class=\"chk\">Stock obj. <input type=\"number\" id=\"orMS\" value=\"" + mStk + "\" min=\"0.5\" max=\"12\" step=\"0.5\" style=\"width:58px\"></label>" +
-    "<span style=\"font-size:12px;font-weight:600;color:var(--primary);padding:4px 10px;" +
-    "background:var(--lite,#f0f4ff);border-radius:8px\">Area: " + (areaSel || "Todas") + "</span>" +
-    "<input type=\"search\" id=\"orSearch\" placeholder=\"Buscar catalogo / descripcion...\" style=\"min-width:180px\">" +
+    "<div class=\"or-chips\">" +
+    chip("orSolo","Solo Calc. surtir &gt; 0") + chip("orSoloX","Solo X Surtir &gt; 0") + chip("orExced","Solo excedentes") + chip("orSoloD041","Con existencia D041") +
+    "<select class=\"or-sel\" id=\"orEstadoFiltro\"><option value=\"\">Todos los estados</option>" +
+    Object.keys(ESTADOS_OR).map(k=>`<option value="${k}">${ESTADOS_OR[k].label}</option>`).join("") + "</select>" +
+    "<span class=\"or-end\">" +
+    "<button class=\"or-btn\" onclick=\"_orAbrirSolicitud()\">📋 Solicitud de correo</button>" +
+    "<button class=\"or-btn pri\" id=\"orExport\">⇩ Exportar OR</button>" +
+    "</span></div>" +
+    "<div class=\"or-sum\"><span id=\"orResumen\"></span>" +
+    "<span>CPM = consumo ÷ meses · Calc. surtir = (meses stock × CPM) − existencia aux · <b>X Surtir</b> editable</span></div>" +
+    "<div class=\"or-main\">" +
+    "<div id=\"orNGSidebar\" class=\"or-side\">" +
+    "<div class=\"or-side-h\"><b>Grupos</b><span>" +
+    "<button onclick=\"_orNGTodos(true)\" title=\"Marcar todos\">✓ Todos</button>" +
+    "<button class=\"m\" onclick=\"_orNGTodos(false)\" title=\"Desmarcar todos\">× Ninguno</button></span></div>" +
+    "<div class=\"or-side-s\">" +
+    "<button class=\"solo\" onclick=\"_orNGSoloSinSustituto()\" title=\"Marcar solo el grupo SIN SUSTITUTO\">⚖ Solo sin sustituto</button>" +
+    "<input type=\"search\" id=\"orNGSearch\" placeholder=\"Buscar grupo…\" oninput=\"_orNGFiltrar(this.value)\" autocomplete=\"off\">" +
     "</div>" +
-    "<div class=\"controls\" style=\"flex-wrap:wrap;margin-top:6px\">" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"orSolo\"> Solo Calc. surtir &gt; 0</label>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"orSoloX\"> Solo X Surtir &gt; 0</label>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"orExced\"> Solo excedentes</label>" +
-    "<label class=\"chk\"><input type=\"checkbox\" id=\"orSoloD041\"> Solo con existencia D041</label>" +
-    "<select id=\"orEstadoFiltro\" style=\"padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-family:inherit;font-size:12.5px\">" +
-    "<option value=\"\">Todos los estados</option>" +
-    Object.keys(ESTADOS_OR).map(k=>`<option value="${k}">${ESTADOS_OR[k].label}</option>`).join("") +
-    "</select>" +
-    "<button class=\"btn-prim\" id=\"orExport\">&#8681; Exportar OR</button>" +
-    "<button class=\"btn btn-outline btn-sm\" onclick=\"_orAbrirSolicitud()\">&#128203; Solicitud de correo</button>" +
-    "</div>" +
-    "<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;font-size:12px\">" +
-    "<span class=\"pill\" id=\"orResumen\"></span>" +
-    "<span style=\"color:var(--muted)\">CPM = consumo &divide; meses &middot; Calc. surtir = (meses stock &times; CPM) &minus; existencia aux &middot; <b>X Surtir</b> editable</span>" +
-    "</div>" +
-    "<div style=\"display:flex;gap:0;align-items:flex-start;margin-top:8px\">" +
-    "<div id=\"orNGSidebar\" style=\"width:200px;flex-shrink:0;position:sticky;top:8px;" +
-    "max-height:calc(100vh - 120px);overflow-y:auto;overflow-x:hidden;background:white;border:1px solid var(--line);" +
-    "border-radius:12px;margin-right:12px;display:flex;flex-direction:column\">" +
-    "<div style=\"padding:10px 12px;border-bottom:1px solid var(--line);display:flex;" +
-    "align-items:center;justify-content:space-between;position:sticky;top:0;background:white;" +
-    "z-index:1;border-radius:12px 12px 0 0\">" +
-    "<span style=\"font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;" +
-    "letter-spacing:.4px\">Grupos</span>" +
-    "<div style=\"display:flex;gap:6px\">" +
-    "<button onclick=\"_orNGTodos(true)\" title=\"Marcar todos\" style=\"border:none;background:none;" +
-    "cursor:pointer;font-size:11px;color:var(--primary);font-family:inherit;padding:0\">&check; Todos</button>" +
-    "<span style=\"color:var(--line)\">|</span>" +
-    "<button onclick=\"_orNGTodos(false)\" title=\"Desmarcar todos\" style=\"border:none;background:none;" +
-    "cursor:pointer;font-size:11px;color:var(--muted);font-family:inherit;padding:0\">&times; Ninguno</button>" +
-    "</div></div>" +
-    "<div style=\"padding:6px 8px;border-bottom:1px solid var(--line)\">" +
-    "<button onclick=\"_orNGSoloSinSustituto()\" title=\"Marcar solo el grupo SIN SUSTITUTO\" style=\"width:100%;" +
-    "border:1.5px solid var(--primary);background:#eef4ff;color:var(--primary);cursor:pointer;" +
-    "font-size:11.5px;font-weight:700;font-family:inherit;padding:6px 8px;border-radius:7px\">" +
-    "&#9878; Solo sin sustituto</button>" +
-    "</div>" +
-    "<div style=\"padding:6px 8px;border-bottom:1px solid var(--line)\">" +
-    "<input type=\"search\" id=\"orNGSearch\" placeholder=\"Buscar grupo...\" oninput=\"_orNGFiltrar(this.value)\"" +
-    " style=\"-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;max-width:100%;" +
-    "padding:5px 8px;border:1px solid var(--line);border-radius:7px;" +
-    "font-size:11px;font-family:inherit;outline:none\">" +
-    "</div>" +
-    "<div id=\"orNGList\" style=\"padding:6px 4px;flex:1;overflow-y:auto\"></div>" +
+    "<div id=\"orNGList\" style=\"padding:0 4px 8px;flex:1;overflow-y:auto\"></div>" +
     "</div>" +
     "<div id=\"orNGToggleWrap\" style=\"display:none;margin-bottom:8px;width:100%\">" +
-    "<button onclick=\"_orNGToggleMobile()\" style=\"width:100%;padding:8px 14px;background:white;" +
-    "border:1.5px solid var(--line);border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;" +
-    "font-family:inherit;color:var(--primary);text-align:left\">&#9660; Filtrar por grupo (NG)</button>" +
+    "<button class=\"or-btn\" style=\"width:100%;height:38px;text-align:left\" onclick=\"_orNGToggleMobile()\">▼ Filtrar por grupo (NG)</button>" +
     "<div id=\"orNGMobileControles\" style=\"display:none;background:white;border-left:1px solid var(--line);" +
     "border-right:1px solid var(--line);display:flex;gap:10px;align-items:center;padding:6px 10px\">" +
     "<button onclick=\"_orNGTodos(true)\" style=\"border:none;background:none;cursor:pointer;font-size:11px;" +
-    "color:var(--primary);font-family:inherit;padding:0\">&check; Todos</button>" +
+    "color:var(--primary);font-family:inherit;padding:0\">✓ Todos</button>" +
     "<span style=\"color:var(--line)\">|</span>" +
     "<button onclick=\"_orNGTodos(false)\" style=\"border:none;background:none;cursor:pointer;font-size:11px;" +
-    "color:var(--muted);font-family:inherit;padding:0\">&times; Ninguno</button>" +
+    "color:var(--muted);font-family:inherit;padding:0\">× Ninguno</button>" +
     "<span style=\"color:var(--line)\">|</span>" +
     "<button onclick=\"_orNGSoloSinSustituto()\" style=\"border:none;background:none;cursor:pointer;font-size:11px;" +
-    "font-weight:700;color:var(--primary);font-family:inherit;padding:0\">&#9878; Solo sin sustituto</button>" +
+    "font-weight:700;color:var(--primary);font-family:inherit;padding:0\">⚖ Solo sin sustituto</button>" +
     "</div>" +
     "<div id=\"orNGMobilePanel\" style=\"display:none;background:white;border:1px solid var(--line);" +
     "border-radius:0 0 10px 10px;padding:8px 4px;max-height:200px;overflow-y:auto\"></div>" +
     "</div>" +
     "<div style=\"flex:1;min-width:0\">" +
     "<div id=\"orBandaNG\"></div>" +
-    "<div class=\"panel\"><div class=\"panel-head\" style=\"gap:8px\">" +
-    "<h2 id=\"orTitle\"></h2><span class=\"pill\" id=\"orCount\"></span></div>" +
+    "<div class=\"or-card\"><div class=\"or-card-h\">" +
+    "<h2 id=\"orTitle\"></h2><span class=\"or-pill\" id=\"orCount\"></span></div>" +
     "<div style=\"overflow-x:auto\"><table id=\"orTable\" style=\"min-width:1100px\"></table></div>" +
-    "</div></div></div>" +
+    "</div></div></div></div>" +
     "<style>@media(max-width:768px){#orNGSidebar{display:none!important}#orNGToggleWrap{display:block!important}}</style>"
   );
 }
@@ -585,7 +625,7 @@ function _modORPanel(){
   $("#moduleView").innerHTML = _tplPanelOR(orAlm, mCPM, mStk, _orAreaSel);
 
   ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=pintarOR; el.onchange=pintarOR; });
-  const orSearchEl=$("#orSearch"); if(orSearchEl){ orSearchEl.oninput=()=>{ _actualizarNGOpts(); pintarOR(); }; }
+  const orSearchEl=$("#orSearch"); if(orSearchEl){ orSearchEl.oninput=()=>{ _actualizarNGOpts(); _orAnim=false; pintarOR(); _orAnim=true; }; }
   ["orSolo","orSoloX","orExced","orSoloD041","orEstadoFiltro"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=pintarOR; });
   $("#orExport").onclick=_mostrarResumenOR;
 
@@ -857,6 +897,7 @@ function filasOR(){
 
 const fmt1=n=>n==null?"S/C":(Math.round(n*10)/10).toLocaleString("es-MX");
 
+let _orAnim=true;
 function pintarOR(){
   const rows=filasOR();
   const nNec=rows.filter(r=>r.calcSurtir>0.5).length;
@@ -892,8 +933,8 @@ function pintarOR(){
     }
   }
 
-  const thEx=`style="background:#e8f1fb;color:#0a4ea3;font-weight:800"`;
-  const thExD=`style="background:#1a3a6a;color:#fff;font-weight:800"`;
+  const thEx=`class="r or-thaux"`;
+  const thExD=`class="r or-thd"`;
   $("#orTable").innerHTML=`
   <colgroup>
     <col style="width:85px"><col style="width:190px"><col style="width:95px">
@@ -907,13 +948,12 @@ function pintarOR(){
     <th data-c="area">Área</th><th data-c="ng">Nombre genérico</th><th>UM</th>
     <th class="r" data-c="consumo">Consumo</th><th class="r" data-c="cpm">CPM</th>
     <th class="r" data-c="mdInv">mdInv</th>
-    <th class="r" data-c="exAux" ${thEx}>Exist. ${orAlm}</th>
-    <th class="r" data-c="exD" ${thExD}>Exist. D041</th>
+    <th data-c="exAux" ${thEx}>Exist. ${orAlm}</th>
+    <th data-c="exD" ${thExD}>Exist. D041</th>
     <th class="r" data-c="calcSurtir">Cálc. surtir</th>
-    <th class="r" data-c="xsurtir" style="position:sticky;right:0;z-index:4;background:#fff8e6;
-      box-shadow:-3px 0 5px rgba(0,0,0,.12)">X Surtir</th>
+    <th class="r or-thx" data-c="xsurtir">X Surtir</th>
     <th>Exced.</th><th>Observaciones</th>
-  </tr></thead><tbody>${
+  </tr></thead><tbody class="${_orAnim?"fade":""}">${
   rows.length? rows.map(r=>{
     const nec=r.calcSurtir>0.5;
     const esSinSust=r.ng==="SIN SUSTITUTO";
@@ -922,7 +962,7 @@ function pintarOR(){
     // resaltar ng cuando es sustituto (no SIN SUSTITUTO)
     const ngStyle=esSinSust?"color:var(--muted);font-size:12px":"color:#7a5c00;font-size:12px;font-weight:700";
     const est=ESTADOS_OR[r.estado]||ESTADOS_OR.pendiente;
-    return `<tr ${rowBg} style="border-left:4px solid ${est.color}">
+    return `<tr ${rowBg} style="box-shadow:inset 3px 0 0 ${est.color}">
       <td class="cat num">${r.cat}${r.agregadoSolicitud>0?`<span title="Se agregaron ${fmt1(r.agregadoSolicitud)} por una solicitud de correo" style="margin-left:5px;cursor:help">📩</span>`:""}${r.faltanteSolicitud>0?`<span title="Se solicitó por correo y faltó existencia en D041 para cubrir ${fmt1(r.faltanteSolicitud)}" style="margin-left:5px;cursor:help">🚫</span>`:""}</td>
       <td class="desc">${r.desc||"—"}</td>
       <td><span class="area-tag">${r.area}</span></td>
@@ -931,17 +971,14 @@ function pintarOR(){
       <td class="r num">${nfmt(r.consumo)}</td>
       <td class="r num">${fmt1(r.cpm)}</td>
       <td class="r num">${fmt1(r.mdInv)}</td>
-      <td class="r num" style="background:#eef5ff;font-weight:700">${nfmt(r.exAux)}</td>
-      <td class="r num" style="background:#1a3a6a;color:#fff;font-weight:700">${nfmt(r.exD)}</td>
+      <td class="r num or-aux">${nfmt(r.exAux)}</td>
+      <td class="r num or-d">${nfmt(r.exD)}</td>
       <td class="r num" style="font-weight:700;color:${nec?"#c0392b":"var(--muted)"}">${fmt1(r.calcSurtir)}</td>
-      <td class="r" style="position:sticky;right:0;z-index:3;background:${rowBgColor};
-        box-shadow:-3px 0 5px rgba(0,0,0,.12)">
-        <input type="number" class="or-xs" data-cat="${r.cat}" value="${r.xsurtir}" min="0"
-          style="width:66px;box-sizing:border-box;text-align:right;padding:4px 6px;border:1px solid var(--line);border-radius:6px">
+      <td class="r or-x" style="background:${rowBgColor}">
+        <input type="number" class="or-xs" data-cat="${r.cat}" value="${r.xsurtir}" min="0">
       </td>
       <td style="text-align:center">${r.excedente?"":""}</td>
-      <td><input type="text" class="or-obs" data-cat="${r.cat}" value="${r.obs.replace(/"/g,"&quot;")}" placeholder="…"
-          style="min-width:100px;padding:4px 6px;border:1px solid var(--line);border-radius:6px"></td>
+      <td><input type="text" class="or-obs" data-cat="${r.cat}" value="${r.obs.replace(/"/g,"&quot;")}" placeholder="…"></td>
     </tr>`;
   }).join("") : `<tr><td colspan="14" class="empty">Sin catálogos con estos filtros.</td></tr>`}</tbody>`;
 
@@ -1476,100 +1513,49 @@ function _ejecutarExportOR(numOR, generador){
 /* ── Resumen antes de exportar ── */
 function _tplFilaMatResumen(r){
   var obs = r.obs || "&mdash;";
-  return (
-    "<tr style=\"border-bottom:1px solid var(--lite,#f4f6fb)\">" +
-    "<td style=\"padding:7px 10px;font-size:12px;font-family:monospace;" +
-    "font-weight:700;color:var(--primary);white-space:nowrap\">" + r.cat + "</td>" +
-    "<td style=\"padding:7px 10px;font-size:12px;color:var(--ink)\">" + r.desc + "</td>" +
-    "<td style=\"padding:7px 10px;font-size:13px;font-weight:700;text-align:center;" +
-    "color:var(--primary);white-space:nowrap\">" + r.xsurtir + "</td>" +
-    "<td style=\"padding:7px 10px;font-size:11px;color:var(--muted);font-style:italic\">" + obs + "</td>" +
-    "</tr>"
-  );
+  return "<tr><td class=\"c\">" + r.cat + "</td><td>" + r.desc + "</td><td class=\"q\">" + r.xsurtir + "</td><td class=\"o\">" + obs + "</td></tr>";
 }
 
 function _tplStatCard(n, l){
-  return (
-    "<div style=\"background:white;border:1px solid var(--line);border-radius:12px;" +
-    "padding:14px 16px;text-align:center\">" +
-    "<div style=\"font-size:24px;font-weight:800;color:var(--primary)\">" + n + "</div>" +
-    "<div style=\"font-size:11px;color:var(--muted);text-transform:uppercase;" +
-    "letter-spacing:.4px;margin-top:2px\">" + l + "</div>" +
-    "</div>"
-  );
+  return "<div class=\"or-stat\"><div class=\"v\">" + n + "</div><div class=\"l\">" + l + "</div></div>";
 }
 
 function _tplResumenOR(orAlm, totalPzas, totalCats, ramaLabel, matRowsHtml){
+  _orCss();
   return (
-    "<div style=\"max-width:680px;margin:0 auto;padding:24px 16px\">" +
-    "<div style=\"display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:24px\">" +
-    "<button onclick=\"_mostrarPaso1Alm()\" style=\"background:none;border:1.5px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px;font-family:inherit;color:var(--muted)\">&lsaquo; Almacenes</button>" +
-    "<button onclick=\"_mostrarBienvenidaOR()\" style=\"background:none;border:1.5px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px;font-family:inherit;color:var(--muted)\">&lsaquo; &Aacute;reas</button>" +
-    "<button onclick=\"_modORPanel()\" style=\"background:none;border:1.5px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px;font-family:inherit;color:var(--muted)\">&lsaquo; Tabla</button>" +
-    "<div style=\"width:100%;height:0\"></div>" +
-    "<div><div style=\"font-size:18px;font-weight:800;color:var(--primary)\">Resumen de la OR</div>" +
-    "<div style=\"font-size:12px;color:var(--muted)\">" + orAlm + " &middot; " + almName(orAlm) + "</div></div>" +
-    "</div>" +
-    "<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px\">" +
-    _tplStatCard(totalPzas.toLocaleString(), "Total piezas") +
-    _tplStatCard(totalCats, "Catalogos") +
-    "</div>" +
-    "<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px\">" +
-    "<div><label style=\"font-size:11px;font-weight:700;color:var(--muted);" +
-    "text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:6px\">No. de Reabasto</label>" +
-    "<input id=\"orNumResum\" type=\"number\" min=\"1\" placeholder=\"Ej. 5\" style=\"width:100%;" +
-    "padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;" +
-    "font-weight:700;font-family:inherit;color:var(--primary);outline:none\"" +
-    " onfocus=\"this.style.borderColor='var(--primary)'\" onblur=\"this.style.borderColor='var(--line)'\">" +
-    "</div>" +
-    "<div><label style=\"font-size:11px;font-weight:700;color:var(--muted);" +
-    "text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:6px\">Genera OR</label>" +
-    "<input id=\"orGenResum\" type=\"text\" placeholder=\"Nombre completo\" style=\"width:100%;" +
-    "padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;" +
-    "font-family:inherit;color:var(--ink);outline:none\"" +
-    " onfocus=\"this.style.borderColor='var(--primary)'\" onblur=\"this.style.borderColor='var(--line)'\">" +
+    "<div class=\"or\"><div class=\"or-wrap\" style=\"max-width:720px\">" +
+    "<div class=\"or-crumb\">" +
+    "<button onclick=\"_mostrarPaso1Alm()\">&lsaquo; Almacenes</button><span class=\"sep\">/</span>" +
+    "<button onclick=\"_mostrarBienvenidaOR()\">&lsaquo; &Aacute;reas</button><span class=\"sep\">/</span>" +
+    "<button onclick=\"_modORPanel()\">&lsaquo; Tabla</button></div>" +
+    "<div class=\"or-head\"><div class=\"or-eyebrow\">Resumen de la OR</div>" +
+    "<h1>" + _orEsc(almName(orAlm)) + "</h1><p>" + orAlm + "</p></div>" +
+    "<div class=\"or-stats\">" + _tplStatCard(totalPzas.toLocaleString(), "Total de piezas") + _tplStatCard(totalCats, "Catálogos") + "</div>" +
+    "<div class=\"or-form\">" +
+    "<div><label for=\"orNumResum\">No. de Reabasto</label>" +
+    "<input id=\"orNumResum\" class=\"num\" type=\"number\" min=\"1\" placeholder=\"Ej. 5\"></div>" +
+    "<div><label for=\"orGenResum\">Genera OR</label>" +
+    "<input id=\"orGenResum\" type=\"text\" placeholder=\"Nombre completo\" autocomplete=\"off\">" +
     _orGenBotonesHtml() +
     "</div></div>" +
-    "<div style=\"background:#f0f4ff;border:1.5px solid #c7d7f0;border-radius:10px;" +
-    "padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:10px\">" +
-    "<span style=\"font-size:18px\">&#128203;</span>" +
-    "<div><div style=\"font-size:12px;font-weight:700;color:var(--primary)\">Ruta SAP</div>" +
-    "<div style=\"font-size:12px;color:var(--ink)\">" + ramaLabel + "</div></div>" +
-    "</div>" +
-    "<div style=\"background:white;border:1px solid var(--line);border-radius:12px;" +
-    "overflow:hidden;margin-bottom:24px\">" +
-    "<div style=\"padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;" +
-    "font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px\">" +
-    "Materiales a surtir &middot; ordenados por catalogo</div>" +
-    "<div style=\"max-height:360px;overflow-y:auto\">" +
-    "<table style=\"width:100%;border-collapse:collapse\">" +
-    "<thead style=\"position:sticky;top:0;background:var(--lite,#f4f6fb);z-index:1\"><tr>" +
-    "<th style=\"padding:8px 10px;font-size:11px;color:var(--muted);text-align:left;" +
-    "font-weight:600;white-space:nowrap\">CATALOGO</th>" +
-    "<th style=\"padding:8px 10px;font-size:11px;color:var(--muted);text-align:left;" +
-    "font-weight:600\">DESCRIPCION</th>" +
-    "<th style=\"padding:8px 10px;font-size:11px;color:var(--muted);text-align:center;" +
-    "font-weight:600;white-space:nowrap\">X SURTIR</th>" +
-    "<th style=\"padding:8px 10px;font-size:11px;color:var(--muted);text-align:left;" +
-    "font-weight:600\">OBSERVACIONES</th>" +
+    "<div class=\"or-ruta\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 3h7l4 4v14H7z\"/><path d=\"M14 3v4h4M9.5 12h5M9.5 16h5\"/></svg>" +
+    "<div><small>Ruta SAP</small>" + ramaLabel + "</div></div>" +
+    "<div class=\"or-card\" style=\"margin-bottom:16px\">" +
+    "<div class=\"or-card-h\"><h2>Materiales a surtir</h2><span class=\"or-pill\">ordenados por catálogo</span></div>" +
+    "<div class=\"or-list\"><table><thead><tr>" +
+    "<th>Catálogo</th><th>Descripción</th><th style=\"text-align:center\">X Surtir</th><th>Observaciones</th>" +
     "</tr></thead><tbody>" + matRowsHtml + "</tbody></table></div></div>" +
-    "<button onclick=\"_ejecutarExportOR($('#orNumResum').value, $('#orGenResum').value)\"" +
-    " style=\"width:100%;padding:14px;background:var(--primary);color:white;border:none;" +
-    "border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;" +
-    "transition:background .15s\"" +
-    " onmouseover=\"this.style.background='#0033AA'\" onmouseout=\"this.style.background='var(--primary)'\">" +
-    "&#8681; Confirmar y Exportar OR</button>" +
-    "</div>"
+    "<button class=\"or-go\" onclick=\"_ejecutarExportOR($('#orNumResum').value, $('#orGenResum').value)\">&#8681; Confirmar y exportar OR</button>" +
+    "</div></div>"
   );
 }
 
 /* ---- Botones de nombres frecuentes para "Genera OR" ---- */
 const OR_GENERADORES = ["Misrrain Maldonado V.","Ivan Islas G.","Elisa Molina C.","Carolina Garcia V.","Roberto Triano V."];
 function _orGenBotonesHtml(){
-  return "<div id=\"orGenBtns\" style=\"display:flex;flex-wrap:wrap;gap:5px;margin-top:7px\">" +
+  return "<div id=\"orGenBtns\" class=\"or-gen\">" +
     OR_GENERADORES.map(function(n,i){
-      return "<button type=\"button\" class=\"btn btn-outline btn-sm or-gen-btn\" data-i=\"" + i + "\" " +
-        "style=\"font-size:11.5px;padding:3px 8px\" onclick=\"_orGenElegir(" + i + ")\">" + n + "</button>";
+      return "<button type=\"button\" class=\"or-gen-btn\" data-i=\"" + i + "\" onclick=\"_orGenElegir(" + i + ")\">" + n + "</button>";
     }).join("") + "</div>";
 }
 function _orGenElegir(i){
@@ -1580,8 +1566,7 @@ function _orGenElegir(i){
 function _orGenMarcar(){
   var v=(($("#orGenResum")||{}).value||"").trim();
   document.querySelectorAll(".or-gen-btn").forEach(function(b){
-    var on=OR_GENERADORES[+b.dataset.i]===v;
-    b.style.background=on?"var(--primary)":""; b.style.color=on?"#fff":"";
+    b.classList.toggle("on", OR_GENERADORES[+b.dataset.i]===v);
   });
 }
 
