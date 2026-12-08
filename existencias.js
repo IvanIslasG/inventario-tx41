@@ -239,7 +239,7 @@ function renderAreasInv(){
       <div class="an">${todo?"Todo el inventario":_exEsc(a)}</div>
       <div class="big">${nfmt(n)}<small>con existencia</small></div>
       <div class="bar"><i style="--w:${pct}%"></i></div>
-      <div class="ae">${nfmt(t)} en maestro</div>
+      <div class="ae">de ${nfmt(t)} catálogo${t===1?"":"s"} en total</div>
       <button class="xl" data-exp="${_exEsc(a)}">⬇ ${todo?"Exportar…":"Excel"}</button></div>`;
   };
   $("#moduleView").innerHTML=`<div class="ex">
