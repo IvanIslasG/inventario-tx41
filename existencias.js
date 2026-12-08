@@ -42,56 +42,189 @@ function modInventario(){
   return renderDetalleInv();
 }
 
+/* ---- Estilos del módulo (autocontenidos, prefijo ex-) ---- */
+const EX_CSS = `
+.ex{--ex-ink:var(--ink,#0f1b2d);--ex-mut:var(--muted,#5b6b80);--ex-pri:var(--primary,#0a4ea3);--ex-tint:#eaf1fb;--ex-hover:#f1f5fa;--ex-line:#e6ebf1;
+    color:var(--ex-ink);animation:exIn .26s ease-out both}
+.ex *{box-sizing:border-box}
+@keyframes exIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes exFade{from{opacity:0}to{opacity:1}}
+.ex-crumb{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:12.5px;color:var(--ex-mut);flex-wrap:wrap}
+.ex-crumb button{border:0;background:none;color:var(--ex-mut);padding:3px 7px;border-radius:6px;font-weight:500;transition:background .15s,color .15s}
+.ex-crumb button:hover{background:var(--ex-tint);color:var(--ex-pri)}
+.ex-crumb b{color:var(--ex-ink);font-weight:600;padding:3px 4px}
+.ex-crumb .sep{opacity:.5}
+.ex-head{margin:0 0 16px}
+.ex-head h1{margin:0 0 3px;font-size:21px;font-weight:650;letter-spacing:-.3px}
+.ex-head p{margin:0;color:var(--ex-mut);font-size:13px}
+.ex-search{position:relative;margin-bottom:18px}
+.ex-search svg{position:absolute;left:12px;top:50%;width:15px;height:15px;transform:translateY(-50%);stroke:var(--ex-mut);fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.ex-search input,.ex-input{width:100%;height:38px;padding:0 12px 0 35px;border:1px solid var(--ex-line);border-radius:9px;background:#fff;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
+.ex-search input:focus,.ex-input:focus,.ex-sel:focus{outline:0;border-color:var(--ex-pri);box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+/* selector de almacén */
+.ex-grp{margin:0 0 18px;animation:exFade .3s ease-out both}
+.ex-grp-h{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:var(--ex-mut);text-transform:uppercase;letter-spacing:.4px;margin:0 2px 8px}
+.ex-grp-h i{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;opacity:.8}
+.ex-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ex-tile{position:relative;display:flex;flex-direction:column;gap:2px;text-align:left;padding:11px 13px;border:0;border-radius:10px;background:#fff;
+    box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);transition:box-shadow .15s,background .15s,transform .15s;animation:exIn .28s ease-out both}
+.ex-tile:hover:not(.off){background:var(--ex-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.ex-tile:active:not(.off){transform:scale(.99)}
+.ex-tile:focus-visible{outline:2px solid var(--ex-pri);outline-offset:2px}
+.ex-tile .k{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px;color:var(--ex-ink)}
+.ex-tile .n{font-size:12.5px;color:var(--ex-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-tile .b{position:absolute;top:10px;right:11px;font-size:10.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#eef1f5;color:var(--ex-mut)}
+.ex-tile.dist{background:var(--ex-pri);box-shadow:0 2px 8px rgba(10,78,163,.28)}
+.ex-tile.dist .k,.ex-tile.dist .n{color:#fff}.ex-tile.dist .n{opacity:.85}
+.ex-tile.dist .b{background:rgba(255,255,255,.18);color:#fff}
+.ex-tile.dist:hover{background:#0b5fc4}
+.ex-tile.off{cursor:not-allowed;opacity:.6;background:#fafbfd}
+.ex-tile.off .b{background:#fdf1de;color:#8a5200}
+.ex-empty{padding:36px 10px;text-align:center;color:var(--ex-mut)}
+.ex-note{margin:6px 0 0;padding:9px 13px;border-radius:9px;background:#fbf4e6;color:#6b4400;font-size:12.5px;box-shadow:inset 0 0 0 1px rgba(180,83,9,.2)}
+/* áreas */
+.ex-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ex-area{position:relative;display:grid;grid-template-columns:38px 1fr;column-gap:12px;row-gap:2px;align-content:start;text-align:left;padding:14px;border:0;border-radius:11px;
+    background:#fff;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);cursor:pointer;transition:box-shadow .15s,background .15s;animation:exIn .3s ease-out both}
+.ex-area:hover{background:var(--ex-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.ex-area:focus-visible{outline:2px solid var(--ex-pri);outline-offset:2px}
+.ex-area .ic{grid-row:1 / span 3;width:38px;height:38px;border-radius:9px;background:var(--ex-tint);color:var(--ex-pri);display:grid;place-items:center;transition:background .15s,color .15s}
+.ex-area:hover .ic{background:var(--ex-pri);color:#fff}
+.ex-area .ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ex-area .an{font-weight:600;font-size:14px}
+.ex-area .big{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.2}
+.ex-area .big small{font-size:11.5px;font-weight:500;color:var(--ex-mut);letter-spacing:0;margin-left:5px}
+.ex-area .bar{grid-column:2;height:3px;border-radius:3px;background:#e9eef4;overflow:hidden;margin-top:6px}
+.ex-area .bar i{display:block;height:100%;background:var(--ex-pri);border-radius:3px;width:0;animation:exBar .7s .15s ease-out forwards}
+@keyframes exBar{to{width:var(--w)}}
+.ex-area .ae{grid-column:2;font-size:11.5px;color:var(--ex-mut)}
+.ex-area .xl{position:absolute;top:10px;right:10px;border:0;border-radius:6px;background:transparent;color:var(--ex-mut);font-size:11.5px;font-weight:600;padding:3px 8px;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.ex-area:hover .xl,.ex-area:focus-within .xl{opacity:1}
+.ex-area .xl:hover{background:var(--ex-tint);color:var(--ex-pri)}
+@media (hover:none){.ex-area .xl{opacity:1}}
+.ex-area.all{grid-column:1 / -1}
+/* detalle */
+.ex-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.ex-bar .ex-search{flex:1 1 240px;margin:0;min-width:200px}
+.ex-sel{height:38px;padding:0 10px;border:1px solid var(--ex-line);border-radius:9px;background:#fff;font:inherit;color:inherit}
+.ex-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.ex-chip{position:relative;cursor:pointer;user-select:none}
+.ex-chip input{position:absolute;opacity:0;pointer-events:none}
+.ex-chip span{display:inline-block;padding:5px 11px;border-radius:99px;background:#fff;color:var(--ex-mut);font-size:12.5px;font-weight:500;
+    box-shadow:0 0 0 1px rgba(15,27,45,.09);transition:background .15s,color .15s,box-shadow .15s}
+.ex-chip:hover span{color:var(--ex-ink)}
+.ex-chip input:checked+span{background:var(--ex-tint);color:var(--ex-pri);box-shadow:0 0 0 1px rgba(10,78,163,.35);font-weight:600}
+.ex-chip input:focus-visible+span{outline:2px solid var(--ex-pri);outline-offset:2px}
+.ex-act{display:flex;gap:6px;margin-left:auto}
+.ex-btn{height:34px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:var(--ex-ink);font-weight:600;font-size:12.5px;box-shadow:0 0 0 1px rgba(15,27,45,.1);transition:background .15s,color .15s,box-shadow .15s}
+.ex-btn:hover{background:var(--ex-tint);color:var(--ex-pri);box-shadow:0 0 0 1px rgba(10,78,163,.3)}
+.ex-btn.pri{background:var(--ex-pri);color:#fff;box-shadow:none}.ex-btn.pri:hover{background:#073a7a;color:#fff}
+.ex-card{background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);overflow:hidden}
+.ex-card-h{display:flex;align-items:center;gap:10px;padding:11px 16px}
+.ex-card-h h2{margin:0;font-size:14.5px;font-weight:600}
+.ex-tag{font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--ex-tint);color:var(--ex-pri)}
+.ex-cnt{margin-left:auto;font-size:12px;color:var(--ex-mut);font-variant-numeric:tabular-nums}
+.ex-scroll{max-height:calc(100vh - 330px);min-height:180px;overflow:auto}
+#invTable{border-collapse:separate;border-spacing:0}
+#invTable th{background:#f8fafc;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--ex-mut);padding:8px 14px;border-bottom:1px solid #edf1f6;cursor:pointer;position:sticky;top:0;z-index:1;transition:color .15s}
+#invTable th:hover{color:var(--ex-pri)}
+#invTable th.sorted::after{content:attr(data-d);margin-left:5px;color:var(--ex-pri)}
+#invTable td{padding:8px 14px;border-bottom:1px solid #f1f4f8;font-size:13px}
+#invTable tbody tr.row{transition:background .12s}
+#invTable tbody tr.row:hover{background:var(--ex-hover)}
+#invTable tbody.fade tr.row{animation:exFade .22s ease-out both}
+#invTable td.cat{font-weight:600;color:var(--ex-pri);font-variant-numeric:tabular-nums}
+#invTable .stk{font-weight:650}
+.lote-badge{border:0;background:#fdf1de;color:#8a5200;font-weight:600;border-radius:99px;padding:1px 9px;margin-left:8px;font-size:11px;transition:background .15s}
+.lote-badge:hover{background:#fae3bd}
+.lote-badge i{display:inline-block;font-style:normal;transition:transform .2s;margin-left:3px}
+.lote-badge.open i{transform:rotate(180deg)}
+#invTable tr.lotes-row > td{padding:0;border-bottom:1px solid #f1f4f8;background:#fffaf3}
+.lotes-in{overflow:hidden;animation:exOpen .22s ease-out both}
+.lotes-in.closing{animation:exClose .16s ease-in both}
+@keyframes exOpen{from{opacity:0;max-height:0}to{opacity:1;max-height:600px}}
+@keyframes exClose{from{opacity:1;max-height:600px}to{opacity:0;max-height:0}}
+.lotes-sub{width:100%;border-collapse:collapse;table-layout:fixed}
+#invTable .lotes-sub th{position:static;background:transparent;color:#8a5200;font-size:10.5px;padding:7px 14px 4px;border-bottom:0;cursor:default;text-align:left}
+#invTable .lotes-sub td{padding:4px 14px;border-bottom:0;font-size:12.5px}
+#invTable .lotes-sub th:first-child,#invTable .lotes-sub td:first-child{padding-left:34px;width:auto}
+#invTable .lotes-sub th:not(:first-child),#invTable .lotes-sub td:not(:first-child){width:130px;text-align:right}
+#invTable .lotes-sub tbody tr:last-child td{padding-bottom:9px}
+@media (prefers-reduced-motion:reduce){.ex,.ex *{animation:none !important;transition:none !important}.ex-area .bar i{width:var(--w)}}
+@media (max-width:640px){.ex-act{margin-left:0;width:100%}.ex-area{grid-column:auto}}
+`;
+const EX_ICON={
+  Herramientas:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a1.8 1.8 0 0 0 2.5 2.5l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.4 2.4-2.1-.6-.6-2.1z"/>',
+  "Misceláneos":'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  "Papelería":'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5"/>',
+  Cables:'<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>',
+  "Ropa y Calzado":'<path d="M8 4l-5 3 2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+  Baja:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  [TODO]:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'
+};
+// Almacenes que Iván pidió tener visibles en el selector aunque el TOTAL aún no traiga sus existencias.
+// Apenas el TOTAL incluya datos de alguno, se habilita solo.
+const EX_ALMACENES_EXTRA=["A08N","A08P","A08W","A08U","A08Q","A0TA","A0AL","A0CD","A08O","A08S","A08R"];
+function _exCss(){ if(document.getElementById("exStyle")) return; const s=document.createElement("style"); s.id="exStyle"; s.textContent=EX_CSS; document.head.appendChild(s); }
+const _exEsc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const _exSearchSvg='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+
 /* ---- Pantalla de selección de almacén ---- */
 function renderSelectorAlmacen(){
+  _exCss();
   $("#backBtn").onclick=mostrarMenu;
   const conData=almacenesConExistencia();
-  const codigos=Object.keys(DB.directorio.almacenes||{})
-    .filter(c=>c===DIST()||conData.has(c))
-    .sort();
-  const sinDist=codigos.filter(c=>c!==DIST());
-  const ordenados=[DIST(), ...sinDist];
-
-  const cards=ordenados.map(c=>{
-    const info=DB.directorio.almacenes[c]||{};
-    const esDist=c===DIST();
-    return `<div class="alm-card ${esDist?'alm-dist':''}" data-alm="${c}">
-      ${esDist?'<span class="alm-badge">Distribuidor</span>':''}
-      <div class="alm-code">${c}</div>
-      <div class="alm-name">${info.desc||c}</div>
-    </div>`;
-  }).join("");
-
-  $("#moduleView").innerHTML=`
-    <div class="menu-h" style="margin-bottom:14px">
-      <h1>Existencias</h1>
-      <p>¿Qué almacén quieres consultar? <span style="color:var(--muted)">(${ordenados.length} con datos en el TOTAL cargado)</span></p>
-    </div>
-    <div class="controls" style="margin-bottom:16px">
-      <input type="search" id="almSearch" placeholder="Buscar almacén por clave o nombre…" style="width:100%">
-    </div>
-    <div class="alm-grid" id="almGrid">${cards}</div>`;
-
+  const dir=DB.directorio.almacenes||{};
+  const vis=new Set(Object.keys(dir).filter(c=>c===DIST()||conData.has(c)));
+  const extras=EX_ALMACENES_EXTRA.filter(c=>dir[c]);
+  const todos=[...new Set([...vis,...extras])];
+  const nData=[...vis].length, sinData=extras.filter(c=>!vis.has(c));
+  // agrupar por centro; el distribuidor va solo, primero
+  const grupos={};
+  todos.filter(c=>c!==DIST()).forEach(c=>{ const i=dir[c]; const g=i.centro_desc||i.centro||"Otros"; (grupos[g]||=[]).push(c); });
+  const nombresG=Object.keys(grupos).sort((a,b)=>a.localeCompare(b,"es"));
+  const tile=(c,delay)=>{
+    const i=dir[c]||{}, esD=c===DIST(), off=!vis.has(c);
+    return `<button class="ex-tile ${esD?'dist':''} ${off?'off':''}" data-alm="${c}" ${off?'aria-disabled="true" title="Aún no hay existencias de este almacén en el TOTAL cargado"':''} style="animation-delay:${delay}ms">
+      ${esD?'<span class="b">Distribuidor</span>':(off?'<span class="b">Sin datos</span>':'')}
+      <span class="k">${_exEsc(c)}</span><span class="n">${_exEsc(i.desc||c)}</span></button>`;
+  };
+  let d=0, html="";
+  if(vis.has(DIST())) html+=`<div class="ex-grp" data-g="Distribuidor"><div class="ex-grp-h">Distribuidor</div><div class="ex-tiles">${tile(DIST(),0)}</div></div>`;
+  nombresG.forEach(g=>{
+    const items=grupos[g].sort();
+    html+=`<div class="ex-grp"><div class="ex-grp-h">${_exEsc(g)} <i>${items.length}</i></div><div class="ex-tiles">${items.map(c=>tile(c,Math.min(d++,24)*14)).join("")}</div></div>`;
+  });
+  $("#moduleView").innerHTML=`<div class="ex">
+    <div class="ex-head"><h1>Existencias</h1>
+      <p>¿Qué almacén quieres consultar? · ${nData} con datos en el TOTAL cargado${sinData.length?` · ${sinData.length} sin datos todavía`:""}</p></div>
+    <div class="ex-search">${_exSearchSvg}<input type="search" id="almSearch" placeholder="Buscar almacén por clave, nombre o centro" autocomplete="off"></div>
+    <div id="almGrid">${html}</div>
+    ${sinData.length?`<div class="ex-note">Los almacenes marcados «Sin datos» están en el directorio, pero el TOTAL cargado no trae sus existencias. Se habilitan solos en cuanto el TOTAL los incluya.</div>`:""}
+  </div>`;
+  const grid=$("#almGrid");
   $("#almSearch").oninput=()=>{
     const q=($("#almSearch").value||"").trim().toLowerCase();
-    $("#almGrid").querySelectorAll(".alm-card").forEach(el=>{
-      const c=el.dataset.alm, info=DB.directorio.almacenes[c]||{};
-      const match=!q || c.toLowerCase().includes(q) || (info.desc||"").toLowerCase().includes(q);
-      el.style.display=match?"":"none";
+    grid.querySelectorAll(".ex-tile").forEach(el=>{
+      const c=el.dataset.alm, i=dir[c]||{};
+      const m=!q||c.toLowerCase().includes(q)||(i.desc||"").toLowerCase().includes(q)||(i.centro_desc||"").toLowerCase().includes(q)||(i.centro||"").toLowerCase().includes(q);
+      el.style.display=m?"":"none";
     });
+    grid.querySelectorAll(".ex-grp").forEach(g=>{ g.style.display=[...g.querySelectorAll(".ex-tile")].some(t=>t.style.display!=="none")?"":"none"; });
   };
-  $("#almGrid").querySelectorAll(".alm-card").forEach(el=>{
-    el.onclick=()=>{ invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; modInventario(); window.scrollTo(0,0); };
+  grid.querySelectorAll(".ex-tile").forEach(el=>{
+    el.onclick=()=>{ if(el.classList.contains("off")) return; invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; modInventario(); window.scrollTo(0,0); };
   });
+  if(!/Mobi|Android/i.test(navigator.userAgent||"")) $("#almSearch").focus();
 }
 
 /* ---- Pantalla de tarjetas de área ---- */
 function renderAreasInv(){
+  _exCss();
   $("#backBtn").onclick=mostrarMenu; // "Módulos" siempre regresa directo al menú; para un paso atrás está "‹ Cambiar almacén"
   const alm=invAlmacenSel||DIST();
   const esDist=alm===DIST();
   const almInfo=DB.directorio.almacenes[alm]||{};
-  // conteos por área: total en maestro y con existencia en el almacén seleccionado
   const tot={}, conx={};
   for(const [cat,m] of Object.entries(DB.materiales)){
     const a=m.area||"Sin clasificar"; tot[a]=(tot[a]||0)+1;
@@ -99,77 +232,68 @@ function renderAreasInv(){
   }
   const totalConx=Object.values(conx).reduce((s,n)=>s+n,0);
   const totalMaestro=Object.keys(DB.materiales).length;
-  const cards=AREAS.map(a=>`
-    <div class="area-card" data-a="${a}">
-      <div class="ai">${AREA_ICON[a]||"📦"}</div>
-      <div class="an">${a}</div>
-      <div class="ae">${nfmt(conx[a]||0)} con existencia · ${nfmt(tot[a]||0)} en maestro</div>
-      <span class="cnt">${nfmt(conx[a]||0)}</span>
-      <button class="exp" data-exp="${a}">⬇ Excel</button>
-    </div>`).join("");
-  $("#moduleView").innerHTML=`
-    <button class="linkish" id="invCambiarAlm" style="margin-bottom:10px">‹ Cambiar almacén</button>
-    <div class="menu-h" style="margin-bottom:14px">
-      <h1>Existencias · ${alm}${esDist?" (Distribuidor)":""}</h1>
-      <p>${almInfo.desc||alm}. Elige un área para consultar, contar o exportar.</p>
-    </div>
-    <div class="area-grid">
-      ${cards}
-      <div class="area-card todo" data-a="${TODO}">
-        <div class="ai">📊</div>
-        <div class="an">Todo el inventario</div>
-        <div class="ae">${nfmt(totalConx)} con existencia · ${nfmt(totalMaestro)} en maestro</div>
-        <span class="cnt" style="color:var(--primary)">${nfmt(totalConx)}</span>
-        <button class="exp" data-exp="${TODO}">⬇ Exportar…</button>
-      </div>
-    </div>`;
+  const card=(a,i,todo)=>{
+    const n=todo?totalConx:(conx[a]||0), t=todo?totalMaestro:(tot[a]||0), pct=t?Math.max(n?2:0,Math.round(n/t*100)):0;
+    return `<div class="ex-area ${todo?'all':''}" data-a="${_exEsc(a)}" role="button" tabindex="0" style="animation-delay:${i*35}ms">
+      <div class="ic"><svg viewBox="0 0 24 24">${EX_ICON[a]||EX_ICON.Baja}</svg></div>
+      <div class="an">${todo?"Todo el inventario":_exEsc(a)}</div>
+      <div class="big">${nfmt(n)}<small>con existencia</small></div>
+      <div class="bar"><i style="--w:${pct}%"></i></div>
+      <div class="ae">${nfmt(t)} en maestro</div>
+      <button class="xl" data-exp="${_exEsc(a)}">⬇ ${todo?"Exportar…":"Excel"}</button></div>`;
+  };
+  $("#moduleView").innerHTML=`<div class="ex">
+    <div class="ex-crumb"><button id="invCambiarAlm">‹ Almacenes</button><span class="sep">/</span><b>${_exEsc(alm)}${esDist?" · Distribuidor":""}</b></div>
+    <div class="ex-head"><h1>${_exEsc(almInfo.desc||alm)}</h1>
+      <p>${_exEsc(alm)}${almInfo.centro_desc?" · "+_exEsc(almInfo.centro_desc):""} · Elige un área para consultar, contar o exportar.</p></div>
+    <div class="ex-areas">${AREAS.map((a,i)=>card(a,i,false)).join("")}${card(TODO,AREAS.length,true)}</div></div>`;
   $("#invCambiarAlm").onclick=()=>{ invAlmacenSel=null; modInventario(); window.scrollTo(0,0); };
-  // abrir detalle
-  $("#moduleView").querySelectorAll(".area-card").forEach(c=> c.onclick=()=>{ invSel=c.dataset.a; invSort={col:"exist",dir:-1}; renderDetalleInv(); window.scrollTo(0,0); });
-  // export rápido por tarjeta
-  $("#moduleView").querySelectorAll(".exp").forEach(b=> b.onclick=(ev)=>{ ev.stopPropagation();
+  const abrir=c=>{ invSel=c.dataset.a; invSort={col:"exist",dir:-1}; renderDetalleInv(); window.scrollTo(0,0); };
+  $("#moduleView").querySelectorAll(".ex-area").forEach(c=>{
+    c.onclick=()=>abrir(c);
+    c.onkeydown=e=>{ if(e.target===c&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); abrir(c); } };
+  });
+  $("#moduleView").querySelectorAll(".xl").forEach(b=> b.onclick=(ev)=>{ ev.stopPropagation();
     const a=b.dataset.exp; if(a===TODO) abrirModalExp(); else exportarArea(a,false); });
 }
 
 /* ---- Detalle de un área ---- */
 function renderDetalleInv(){
+  _exCss();
   const esTodo=invSel===TODO, label=esTodo?"Todo el inventario":invSel;
-  // back vuelve a las tarjetas (no al menú)
-  $("#backBtn").onclick=mostrarMenu; // "Módulos" siempre regresa directo al menú; para un paso atrás está "‹ Volver a áreas"
-  // ubicaciones del área (para el select)
+  $("#backBtn").onclick=mostrarMenu;
+  const alm=invAlmacenSel||DIST(), almInfo=DB.directorio.almacenes[alm]||{};
   const base=matsArea(invSel);
   const ubis=[...new Set(base.map(m=>m.ubic).filter(Boolean))].sort();
   const areasEnTodo=esTodo?[...new Set(base.map(m=>m.area).filter(Boolean))].sort():[];
-  $("#moduleView").innerHTML=`
-    <button class="linkish" id="invVolver" style="margin-bottom:10px">‹ Volver a áreas</button>
-    <div class="controls">
-      <input type="search" id="invSearch" placeholder="Buscar catálogo o descripción…">
+  const chip=(id,txt,chk,title)=>`<label class="ex-chip" ${title?`title="${title}"`:""}><input type="checkbox" id="${id}" ${chk?"checked":""}><span>${txt}</span></label>`;
+  $("#moduleView").innerHTML=`<div class="ex">
+    <div class="ex-crumb"><button id="invCambiarAlm2">‹ Almacenes</button><span class="sep">/</span><button id="invVolver">${_exEsc(alm)}</button><span class="sep">/</span><b>${_exEsc(label)}</b></div>
+    <div class="ex-bar">
+      <div class="ex-search">${_exSearchSvg}<input type="search" id="invSearch" placeholder="Buscar catálogo o descripción" autocomplete="off"></div>
       ${esTodo
-        ? `<select id="invArea"><option value="">Todas las áreas</option>${areasEnTodo.map(a=>`<option>${a}</option>`).join("")}</select>`
-        : `<select id="invUbi"><option value="">Todas las ubicaciones</option>${ubis.map(u=>`<option>${u}</option>`).join("")}</select>`}
-      <label class="chk"><input type="checkbox" id="invCeros" checked> Ocultar sin existencia</label>
-      <label class="chk" title="Marca los dos para ver los que tengan cualquiera de los dos"><input type="checkbox" id="invTras"> Solo con traslado</label>
-      <label class="chk" title="Marca los dos para ver los que tengan cualquiera de los dos"><input type="checkbox" id="invTransito"> Solo con tránsito PT</label>
-      <label class="chk"><input type="checkbox" id="invLotes"> Solo con lotes</label>
-      <label class="chk"><input type="checkbox" id="invLotesCeros" checked> Ocultar lotes en 0</label>
-      <button class="btn" id="invConteo">🖨 Lista de conteo</button>
-      <button class="btn" id="invExport">⬇ Exportar Excel</button>
+        ? `<select class="ex-sel" id="invArea"><option value="">Todas las áreas</option>${areasEnTodo.map(a=>`<option>${_exEsc(a)}</option>`).join("")}</select>`
+        : `<select class="ex-sel" id="invUbi"><option value="">Todas las ubicaciones</option>${ubis.map(u=>`<option>${_exEsc(u)}</option>`).join("")}</select>`}
+      <div class="ex-act"><button class="ex-btn" id="invConteo">🖨 Lista de conteo</button><button class="ex-btn pri" id="invExport">⬇ Exportar Excel</button></div>
     </div>
-    <div class="panel"><div class="panel-head">
-      <h2>${esTodo?"📊 ":AREA_ICON[invSel]?AREA_ICON[invSel]+" ":""}${label} <span class="pill dist">${invAlmacenSel||DIST()}</span></h2>
-      <span class="pill" id="invCount"></span></div>
-      <div class="scroll"><table id="invTable"></table></div></div>`;
+    <div class="ex-chips">
+      ${chip("invCeros","Ocultar sin existencia",true)}
+      ${chip("invTras","Con traslado",false,"Marca los dos para ver los que tengan cualquiera de los dos")}
+      ${chip("invTransito","Con tránsito PT",false,"Marca los dos para ver los que tengan cualquiera de los dos")}
+      ${chip("invLotes","Con lotes",false)}
+      ${chip("invLotesCeros","Ocultar lotes en 0",true)}
+    </div>
+    <div class="ex-card"><div class="ex-card-h">
+      <h2>${_exEsc(label)}</h2><span class="ex-tag">${_exEsc(alm)}</span><span class="ex-cnt" id="invCount"></span></div>
+      <div class="ex-scroll"><table id="invTable"></table></div></div></div>`;
+  $("#invCambiarAlm2").onclick=()=>{ invAlmacenSel=null; invSel=null; modInventario(); window.scrollTo(0,0); };
   $("#invVolver").onclick=()=>{ invSel=null; modInventario(); window.scrollTo(0,0); };
-  $("#invSearch").oninput=pintarInv;
-  if(esTodo) $("#invArea").onchange=pintarInv; else $("#invUbi").onchange=pintarInv;
-  $("#invCeros").onchange=pintarInv;
-  $("#invTras").onchange=pintarInv;
-  $("#invTransito").onchange=pintarInv;
-  $("#invLotes").onchange=pintarInv;
-  $("#invLotesCeros").onchange=pintarInv;
+  $("#invSearch").oninput=()=>pintarInv(false);
+  if(esTodo) $("#invArea").onchange=()=>pintarInv(true); else $("#invUbi").onchange=()=>pintarInv(true);
+  ["invCeros","invTras","invTransito","invLotes","invLotesCeros"].forEach(id=>$("#"+id).onchange=()=>pintarInv(true));
   $("#invExport").onclick=()=> exportarFiltrado();
   $("#invConteo").onclick=()=> imprimirConteo();
-  pintarInv();
+  pintarInv(true);
 }
 
 // aplica los filtros del detalle a las filas del área actual
@@ -202,7 +326,7 @@ function filasInv(){
     return String(a[c]||"").localeCompare(String(b[c]||""))*k;});
   return rows;
 }
-function pintarInv(){
+function pintarInv(animar){
   const esTodo=invSel===TODO, rows=filasInv();
   const esDist=(invAlmacenSel||DIST())===DIST();
   const conx=rows.filter(r=>r.exist!==null&&r.exist>0).length;
@@ -212,7 +336,7 @@ function pintarInv(){
     ? `<th data-c="cat">Catálogo</th><th data-c="desc">Descripción</th><th data-c="area">Área</th>${colUbic}<th data-c="exist" class="r">Existencia</th><th data-c="tras" class="r">Traslado</th><th data-c="transitoPt" class="r">Tránsito PT</th>`
     : `<th data-c="cat">Catálogo</th><th data-c="desc">Descripción</th><th data-c="um">U.M.</th>${colUbic}<th data-c="exist" class="r">Existencia</th><th data-c="tras" class="r">Traslado</th><th data-c="transitoPt" class="r">Tránsito PT</th>`;
   const ncols = (esDist?6:5)+1;
-  $("#invTable").innerHTML=`<thead><tr>${cols}</tr></thead><tbody>${
+  $("#invTable").innerHTML=`<thead><tr>${cols}</tr></thead><tbody class="${animar?"fade":""}">${
     rows.length? rows.map(r=>{
       const ex = r.exist===null ? `<span style="color:var(--zero);font-style:italic">—</span>`
                 : `<span class="stk ${stkClass(r.exist)}">${nfmt(r.exist)}</span>`;
@@ -223,28 +347,32 @@ function pintarInv(){
         ? (r.lotes||[]).filter(l=> (l.lib>0) || (l.tras>0) || (l.transitoPt>0))
         : (r.lotes||[]);
       const tieneLotes = lotesVisibles.length>0;
-      const badge = tieneLotes ? ` <span class="lote-badge" data-lt="${r.cat}">📦 ${lotesVisibles.length} lote${lotesVisibles.length>1?'s':''}</span>` : "";
+      const badge = tieneLotes ? ` <button type="button" class="lote-badge" data-lt="${r.cat}">${lotesVisibles.length} lote${lotesVisibles.length>1?'s':''}<i>▾</i></button>` : "";
       const tdUbic = esDist ? `<td>${r.ubic||"—"}</td>` : "";
       const main = esTodo
-        ? `<tr><td class="cat num">${r.cat}</td><td class="desc">${r.desc||"—"}${badge}</td>
+        ? `<tr class="row"><td class="cat num">${r.cat}</td><td class="desc">${r.desc||"—"}${badge}</td>
              <td><span class="area-tag">${r.area||"—"}</span></td>${tdUbic}
              <td class="r">${ex} <small style="color:var(--muted)">${r.um}</small></td><td class="r">${tr}</td><td class="r">${tp}</td></tr>`
-        : `<tr><td class="cat num">${r.cat}</td><td class="desc">${r.desc||"—"}${badge}</td>
+        : `<tr class="row"><td class="cat num">${r.cat}</td><td class="desc">${r.desc||"—"}${badge}</td>
              <td>${r.um||"—"}</td>${tdUbic}
              <td class="r">${ex} <small style="color:var(--muted)">${r.um}</small></td><td class="r">${tr}</td><td class="r">${tp}</td></tr>`;
       const filaLotes = tieneLotes
-        ? `<tr class="lotes-row" id="lt-${r.cat}" hidden><td colspan="${ncols}" style="padding:0;background:#fffaf2">
+        ? `<tr class="lotes-row" id="lt-${r.cat}" hidden><td colspan="${ncols}"><div class="lotes-in">
              <table class="lotes-sub"><thead><tr><th>Lote</th><th class="r">Libre</th><th class="r">Traslado</th><th class="r">Tránsito PT</th></tr></thead>
              <tbody>${lotesVisibles.map(l=>`<tr><td class="num">${l.lote}</td><td class="r num">${nfmt(l.lib)}</td>
                <td class="r num" style="color:var(--low)">${nfmt(l.tras||0)}</td>
-               <td class="r num" style="color:var(--low)">${nfmt(l.transitoPt||0)}</td></tr>`).join("")}</tbody></table></td></tr>`
+               <td class="r num" style="color:var(--low)">${nfmt(l.transitoPt||0)}</td></tr>`).join("")}</tbody></table></div></td></tr>`
         : "";
       return main+filaLotes;
     }).join("") : `<tr><td colspan="${ncols}" class="empty">Sin coincidencias.</td></tr>`}</tbody>`;
+  $("#invTable").querySelectorAll("th[data-c]").forEach(th=>{ if(th.dataset.c===invSort.col){ th.classList.add("sorted"); th.dataset.d=invSort.dir>0?"↑":"↓"; } });
   $("#invTable").querySelectorAll("th[data-c]").forEach(th=> th.onclick=()=>{
-    const c=th.dataset.c; invSort={col:c,dir:invSort.col===c?-invSort.dir:(c==="exist"||c==="tras"||c==="transitoPt"?-1:1)}; pintarInv(); });
+    const c=th.dataset.c; invSort={col:c,dir:invSort.col===c?-invSort.dir:(c==="exist"||c==="tras"||c==="transitoPt"?-1:1)}; pintarInv(true); });
   $("#invTable").querySelectorAll(".lote-badge").forEach(b=> b.onclick=()=>{
-    const row=document.getElementById("lt-"+b.dataset.lt); if(row) row.hidden=!row.hidden; });
+    const row=document.getElementById("lt-"+b.dataset.lt); if(!row) return;
+    const inn=row.querySelector(".lotes-in");
+    if(row.hidden){ row.hidden=false; inn.classList.remove("closing"); b.classList.add("open"); }
+    else { inn.classList.add("closing"); b.classList.remove("open"); setTimeout(()=>{ if(inn.classList.contains("closing")) row.hidden=true; },160); } });
 }
 
 /* ---- Exportaciones de Inventario ---- */
