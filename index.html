@@ -377,6 +377,65 @@
   .cap-stat{background:white;border:1px solid var(--borde);border-radius:10px;padding:10px 16px;text-align:center;min-width:70px}
   .cap-stat-n{font-size:22px;font-weight:700;font-family:'IBM Plex Mono',monospace;line-height:1}
   .cap-stat-l{font-size:9px;color:var(--muted);text-transform:uppercase;margin-top:2px}
+
+  /* ================= Rediseño utilitario v1 (menú / página principal) =================
+     Solo estilos: el orden, la cantidad y el tipo de los botones del menú NO cambian (el robot depende de eso). */
+  :root{--bg:#f3f5f8;--line:#e5eaf0;--tint:#eaf1fb;--hover:#f1f5fa;--ring:0 0 0 1px rgba(15,27,45,.06);
+        --shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.05)}
+  body{font-size:13.5px;-webkit-font-smoothing:antialiased}
+  header.bar{border-bottom:0;box-shadow:0 1px 0 rgba(15,27,45,.06)}
+  .bar-in{padding:9px 16px}
+  .brand{font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink)}
+  .brand b{font-weight:700}
+  .meta{font-size:11.5px}
+  .back{font-weight:600;font-size:13px;border-radius:6px;padding:4px 8px;margin-left:-8px;transition:background .15s}
+  .back:hover{background:var(--tint)}
+  .ctxbar{background:var(--tint);border-top:0;color:var(--primary-d)}
+  .ctx-key{border:0;background:#fff;color:var(--primary);box-shadow:var(--ring)}
+  .ctx-tag{background:#fff;color:var(--primary-d);box-shadow:var(--ring)}
+
+  .menu-h{margin:2px 2px 14px}
+  .menu-h h1{font-size:18px;font-weight:650;letter-spacing:-.1px}
+  .menu-h p{font-size:13px}
+
+  .dash-alert{background:#fbf4e6;border:0;box-shadow:inset 0 0 0 1px rgba(180,83,9,.22);border-radius:10px;
+              padding:9px 13px;margin-bottom:12px;font-size:12.5px;color:#6b4400}
+  .dash-alert::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--low)}
+  .dash-grid{gap:8px;margin-bottom:14px}
+  .dash-card{border:0;border-radius:10px;padding:10px 14px;box-shadow:var(--shadow)}
+  .dash-card .dash-label{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;margin-bottom:3px}
+  .dash-card .dash-value{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+
+  .cards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+  .card{display:grid;grid-template-columns:34px 1fr;column-gap:12px;row-gap:1px;align-content:start;align-items:start;
+        min-height:0;padding:12px 14px;border:0;border-radius:10px;box-shadow:var(--shadow);
+        transition:background .15s,box-shadow .15s}
+  .card:hover{transform:none;border-color:transparent;background:var(--hover);
+              box-shadow:0 0 0 1px rgba(10,78,163,.28),0 1px 2px rgba(15,27,45,.05)}
+  .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .card .ico{grid-row:1 / span 3;width:34px;height:34px;border-radius:8px;transition:background .15s,color .15s}
+  .card .ico svg{width:18px;height:18px}
+  .card:hover .ico{background:var(--primary);color:#fff}
+  .card h3,.card p,.card .stat,.card .tag{grid-column:2}
+  .card h3{font-size:14px;font-weight:600}
+  .card p{font-size:12px;line-height:1.4;flex:none}
+  .card .stat{font-size:11.5px;font-weight:600;color:var(--primary);margin-top:4px;font-variant-numeric:tabular-nums}
+  .card .tag{border:0;background:#eef1f5}
+
+  .panel{border:0;box-shadow:var(--shadow);border-radius:10px}
+  .panel-head{border-bottom-color:#eef1f5}
+
+  /* fades sutiles */
+  @keyframes mnFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @keyframes mnFadeO{from{opacity:0}to{opacity:1}}
+  #menuView:not([hidden]) .menu-h,#menuView:not([hidden]) .dash-alert,#menuView:not([hidden]) .dash-grid{animation:mnFade .22s ease-out both}
+  #menuView:not([hidden]) .card{animation:mnFade .22s ease-out both}
+  #menuView .card:nth-child(1){animation-delay:.03s}#menuView .card:nth-child(2){animation-delay:.06s}
+  #menuView .card:nth-child(3){animation-delay:.09s}#menuView .card:nth-child(4){animation-delay:.12s}
+  #menuView .card:nth-child(5){animation-delay:.15s}#menuView .card:nth-child(n+6){animation-delay:.18s}
+  #moduleView:not([hidden]){animation:mnFadeO .18s ease-out}
+  @media(max-width:560px){.cards{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 </style>
 </head>
 <body>
@@ -668,7 +727,7 @@ function _dashHtml(){
   var alertas = _dashAlertasMateriales();
 
   var alertaHtml = alertas.incompletos > 0 ?
-    "<div class=\"dash-alert\">&#9888; <span><b>" + nfmt(alertas.incompletos) + " material" + (alertas.incompletos>1?"es":"") +
+    "<div class=\"dash-alert\"><span><b>" + nfmt(alertas.incompletos) + " material" + (alertas.incompletos>1?"es":"") +
     "</b> con datos incompletos en el maestro" +
     (alertas.sinArea>0 ? " &mdash; " + nfmt(alertas.sinArea) + " sin área" : "") +
     (alertas.sinUm>0 ? " &mdash; " + nfmt(alertas.sinUm) + " sin unidad de medida" : "") +
@@ -678,12 +737,12 @@ function _dashHtml(){
 
   return alertaHtml +
     "<div class=\"dash-grid\">" +
-    "<div class=\"dash-card\"><div class=\"dash-label\">&#128197; Última actualización</div>" +
+    "<div class=\"dash-card\"><div class=\"dash-label\">Última actualización</div>" +
     "<div class=\"dash-value\" style=\"font-size:14px\">" + fechaGen + "</div></div>" +
-    "<div class=\"dash-card\"><div class=\"dash-label\">&#128257; ORs en progreso</div>" +
+    "<div class=\"dash-card\"><div class=\"dash-label\">ORs en progreso</div>" +
     "<div class=\"dash-value\">" + orsProgreso + "</div>" +
     "<div class=\"dash-sub\">con datos capturados</div></div>" +
-    "<div class=\"dash-card\"><div class=\"dash-label\">&#128203; Guías recientes</div>" +
+    "<div class=\"dash-card\"><div class=\"dash-label\">Guías recientes</div>" +
     "<div class=\"dash-value\">" + guiasCount + "</div>" +
     "<div class=\"dash-sub\">guardadas en este navegador</div></div>" +
     "</div>";
