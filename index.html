@@ -520,6 +520,31 @@
   @keyframes txSpin{to{transform:rotate(360deg)}}
   @keyframes txShim{from{background-position:200% 0}to{background-position:-200% 0}}
   @media (prefers-reduced-motion:reduce){.tx-spin{animation-duration:2.4s}.tx-skel i{animation:none}.tx-load{animation-duration:.01s}}
+
+  /* ===== Fondos de imagen: claro en toda la app, oscuro en login (panel izquierdo) y menú principal =====
+     Capa fija (no se mueve con el scroll). Si la imagen no carga, queda el degradado de respaldo. */
+  html{background:#e6f1fb}
+  body{background:transparent}
+  body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+  body::before{background:#eaf3fc url(fondo-claro.webp) center/cover no-repeat}
+  body::after{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.6))}
+  body:has(#menuView:not([hidden]))::before{background:#04214f url(fondo-oscuro.webp) center/cover no-repeat}
+  body:has(#menuView:not([hidden]))::after{background:rgba(3,22,56,.12)}
+  body:has(#menuView:not([hidden])) .menu-h h1{color:#fff}
+  body:has(#menuView:not([hidden])) .menu-h p{color:rgba(255,255,255,.78)}
+  body:has(#menuView:not([hidden])) header.bar{background:rgba(255,255,255,.94);backdrop-filter:blur(6px)}
+  #menuView .card,#menuView .dash-grid>*{background:rgba(255,255,255,.96)}
+  #menuView .card:hover{background:#fff}
+  header.bar{background:rgba(255,255,255,.94);backdrop-filter:blur(6px)}
+  #gate{background:#e9f3fc url(fondo-claro.webp) center/cover no-repeat}
+  #gate .g-art{background:linear-gradient(rgba(2,14,40,.18),rgba(2,14,40,.18)),#04214f url(fondo-oscuro.webp) 30% center/cover no-repeat}
+  #gate .g-scene{display:none}
+  #gate .g-panel::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.35);z-index:0}
+  #gate .g-form,#gate .g-foot{position:relative;z-index:1}
+  #gate .g-form{background:rgba(255,255,255,.82);backdrop-filter:blur(8px);padding:26px 24px;border-radius:16px;
+        box-shadow:0 10px 40px rgba(10,50,110,.14),0 0 0 1px rgba(10,78,163,.08)}
+  #gate .g-foot{position:absolute}
+  @media (max-width:860px){#gate .g-art{background-position:center}}
 </style>
 </head>
 <body>
