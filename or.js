@@ -399,6 +399,14 @@ function _orReiniciarTodas(){
   modOR();
 }
 
+function _orMesesDisp(){ try{ return (window.consumosMensuales&&consumosMensuales.doc)? consumosMensuales.doc.periodo.meses.length : 0; }catch(e){ return 0; } }
+function _orHintMeses(){
+  const el=$("#orMCPMHint"); if(!el) return;
+  const M=_orMesesDisp(); if(!M){ el.textContent=""; return; }
+  const N=+$("#orMCPM")?.value||0;
+  if(N>M){ el.style.color="#a12626"; el.textContent="Solo hay "+M+" meses cargados ("+consumosMensuales.periodoTxt().replace(/ \(.*/,"")+"). Se promedia con "+M+"."; }
+  else { el.style.color=""; el.textContent="Disponibles: "+M+" ("+consumosMensuales.periodoTxt().replace(/ \(.*/,"")+")"; }
+}
 function consumosDisp(){ return DB.consumos ? Object.keys(DB.consumos).sort() : []; }
 
 // ── Pantalla bienvenida OR ───────────────────────────────────────────────────
@@ -427,7 +435,7 @@ function _tplPaso1Alm(alms){
     "<div class=\"or\"><div class=\"or-wrap\">" +
     "<div class=\"or-head\"><div class=\"or-eyebrow\">Sistema auxiliar · TX41</div>" +
     "<h1>Orden de Reabasto</h1>" +
-    "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + "</p></div>" +
+    "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + (window.consumosMensuales&&consumosMensuales.doc?" · Consumos " + consumosMensuales.periodoTxt():"") + " · <a href=\"#\" onclick=\"abrirConsumos();return false\" style=\"color:var(--or-pri,#0a4ea3)\">Actualizar consumos</a></p></div>" +
     "<div class=\"or-lab\" style=\"margin-top:8px\">¿Con qué almacén vas a trabajar?</div>" +
     "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"or-alm-search\" placeholder=\"Buscar almacén por clave o nombre\" autocomplete=\"off\" oninput=\"_filtrarAlmMenu(this.value)\"></div>" +
     "<div id=\"or-alm-grid\" class=\"or-tiles\">" + tarjetas + "</div>" +
@@ -553,7 +561,7 @@ function _tplPanelOR(orAlm, mCPM, mStk, areaSel){
     "<button class=\"or-btn\" onclick=\"if(typeof ngcPanel==='function')ngcPanel()\">🏷 Correcciones NG</button>" +
     "</span></div>" +
     "<div class=\"or-bar\">" +
-    "<div class=\"or-field\"><span>CPM (meses)</span><input class=\"or-in\" type=\"number\" id=\"orMCPM\" value=\"" + mCPM + "\" min=\"1\" max=\"24\" step=\"1\"></div>" +
+    "<div class=\"or-field\"><span>CPM (meses)</span><input class=\"or-in\" type=\"number\" id=\"orMCPM\" value=\"" + mCPM + "\" min=\"1\" max=\"" + (_orMesesDisp()||24) + "\" step=\"1\"><small id=\"orMCPMHint\" style=\"font-size:11px;color:var(--or-mut);line-height:1.3\"></small></div>" +
     "<div class=\"or-field\"><span>Stock obj.</span><input class=\"or-in\" type=\"number\" id=\"orMS\" value=\"" + mStk + "\" min=\"0.5\" max=\"12\" step=\"0.5\"></div>" +
     "<span class=\"or-areatag\">Área: " + (areaSel || "Todas") + "</span>" +
     "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"orSearch\" placeholder=\"Buscar catálogo o descripción\" autocomplete=\"off\"></div>" +
@@ -624,7 +632,8 @@ function _modORPanel(){
 
   $("#moduleView").innerHTML = _tplPanelOR(orAlm, mCPM, mStk, _orAreaSel);
 
-  ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=pintarOR; el.onchange=pintarOR; });
+  ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=()=>{_orHintMeses();pintarOR();}; el.onchange=()=>{_orHintMeses();pintarOR();}; });
+  _orHintMeses();
   const orSearchEl=$("#orSearch"); if(orSearchEl){ orSearchEl.oninput=()=>{ _actualizarNGOpts(); _orAnim=false; pintarOR(); _orAnim=true; }; }
   ["orSolo","orSoloX","orExced","orSoloD041","orEstadoFiltro"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=pintarOR; });
   $("#orExport").onclick=_mostrarResumenOR;
@@ -838,7 +847,8 @@ function _orCalcFila(cat, orAlmParam){
   const alm=orAlmParam||orAlm, D=DIST();
   const cons=DB.consumos?.[alm]||{};
   const mCPM=Math.max(1,+$("#orMCPM")?.value||6), mStk=Math.max(0.1,+$("#orMS")?.value||1.5);
-  const consumo = cons[cat] || 0;
+  const _cv = (typeof consumoVentana==="function") ? consumoVentana(alm,cat,mCPM) : null;
+  const consumo = (_cv!==null) ? _cv : (cons[cat] || 0);
   const info=mat(cat), ng=ngDe(cat)||"SIN SUSTITUTO";
   const cpm=consumo/mCPM;
   const exAux=(DB.existencias?.[cat]?.[alm])||0;

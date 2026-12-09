@@ -185,6 +185,7 @@ const GH = {
 // Para una futura base de datos: NGC_STORES.db = { leer(){…}, cambiar(cambios,msg){…}, listo(){…} }
 const NGC_STORES = { github: GH };
 window.NGC_STORES = NGC_STORES;
+window.NGC_API = { obtenerToken, repoInfo, b64enc, utf8enc };
 const store=()=>NGC_STORES[NGC_STORE_ACTIVO];
 
 /* ---------- refresco de pantalla ---------- */
