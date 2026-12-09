@@ -50,6 +50,33 @@ const OR_CSS = `
 .or-tile:hover{background:var(--or-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
 .or-tile:active{transform:scale(.99)}
 .or-tile:focus-visible,.or-area:focus-visible{outline:2px solid var(--or-pri);outline-offset:2px}
+.or-load{display:flex;flex-direction:column;align-items:center;gap:6px;padding:46px 16px 24px;animation:orFade .25s ease-out both}
+.or-spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--or-tint);border-top-color:var(--or-pri);animation:orSpin .8s linear infinite;margin-bottom:8px}
+.or-load .t{font-weight:600;font-size:15px}
+.or-load .s{font-size:12.5px;color:var(--or-mut)}
+.or-skel{width:100%;max-width:760px;margin-top:26px;display:grid;gap:9px}
+.or-skel i{display:block;height:34px;border-radius:9px;background:linear-gradient(90deg,#eef2f7 25%,#f7f9fc 50%,#eef2f7 75%);background-size:200% 100%;animation:orShim 1.3s ease-in-out infinite}
+.or-skel i:nth-child(2){opacity:.8}.or-skel i:nth-child(3){opacity:.6}.or-skel i:nth-child(4){opacity:.4}
+@keyframes orSpin{to{transform:rotate(360deg)}}
+@keyframes orShim{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.or-spin{animation-duration:2.4s}.or-skel i{animation:none}}
+.or-tile.off{cursor:not-allowed;opacity:.62;background:#fafbfd}
+.or-tile.off:hover{background:#fafbfd;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06)}
+.or-tile.off .b{background:#fdf1de;color:#8a5200}
+.or-modal-bk *{box-sizing:border-box}
+.or-modal-bk{position:fixed;inset:0;z-index:9000;background:rgba(15,27,45,.45);display:flex;align-items:center;justify-content:center;padding:16px;animation:orFade .16s ease-out}
+.or-modal{--or-ink:var(--ink,#0f1b2d);--or-mut:var(--muted,#5b6b80);--or-pri:var(--primary,#0a4ea3);--or-tint:#eaf1fb;background:#fff;border-radius:12px;max-width:380px;width:100%;padding:22px 22px 18px;text-align:center;box-shadow:0 0 0 1px rgba(15,27,45,.06),0 16px 40px rgba(15,27,45,.2);animation:orIn .2s ease-out both;color:var(--or-ink)}
+.or-modal-ic{width:44px;height:44px;margin:0 auto 10px;border-radius:50%;background:#fdf1de;color:#8a5200;display:grid;place-items:center}
+.or-modal-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.or-modal h3{margin:0 0 8px;font-size:16px}
+.or-modal p{margin:0 0 16px;font-size:13px;color:var(--or-mut);line-height:1.5}
+.or-modal p b{color:var(--or-ink)}
+.or-rec-lab{display:flex;align-items:center;justify-content:space-between}
+.or-rec-lab button{border:0;background:none;color:var(--or-mut);font:inherit;font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 7px;border-radius:6px;cursor:pointer}
+.or-rec-lab button:hover{background:var(--or-tint);color:var(--or-pri)}
+.or-tile .u{font-size:10.8px;color:var(--or-pri);font-weight:500;margin-top:1px}
+.or-rec .or-tile{background:var(--or-tint);box-shadow:0 0 0 1px rgba(10,78,163,.16)}
+.or-rec .or-tile:hover{background:#dfeafa}
 .or-tile .k{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px}
 .or-tile .n{font-size:12px;color:var(--or-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .or-tile .b,.or-area .b{font-size:10.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#e5f4ec;color:#166a3d;white-space:nowrap}
@@ -209,6 +236,30 @@ function _orLimpiarLS(){
   } catch(e){}
 }
 
+// Almacenes con existencias en el TOTAL cargado. Sin ellas no se puede calcular una OR.
+let _orConDatosCache=null, _orConDatosRef=null;
+function _orConDatos(){
+  if(_orConDatosCache && _orConDatosRef===DB.existencias) return _orConDatosCache;
+  let s; try{ s=almacenesConExistencia(); }catch(e){ s=new Set(); for(const e2 of Object.values(DB.existencias||{})) for(const k in e2) s.add(k); }
+  _orConDatosCache=s; _orConDatosRef=DB.existencias; return s;
+}
+const _orTieneDatos=alm=>_orConDatos().has(alm);
+function _orSinDatos(alm){
+  _orCss();
+  document.getElementById("or-nodata")?.remove();
+  const d=document.createElement("div"); d.id="or-nodata"; d.className="or-modal-bk";
+  d.innerHTML="<div class=\"or-modal\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"or-nd-t\">" +
+    "<div class=\"or-modal-ic\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v5M12 16.2v.01\"/></svg></div>" +
+    "<h3 id=\"or-nd-t\">Sin datos para trabajar una OR</h3>" +
+    "<p><b>" + _orEsc(alm) + " · " + _orEsc(almName(alm)) + "</b><br>No se cuenta con datos de este almacén para trabajar una OR: el archivo TOTAL cargado no trae sus existencias. Se habilitará solo cuando el TOTAL lo incluya.</p>" +
+    "<button class=\"or-btn pri\" id=\"or-nd-ok\">Entendido</button></div>";
+  document.body.appendChild(d);
+  const cerrar=()=>{ d.remove(); document.removeEventListener("keydown",esc); };
+  const esc=e=>{ if(e.key==="Escape"||e.key==="Enter") cerrar(); };
+  d.addEventListener("mousedown",e=>{ if(e.target===d) cerrar(); });
+  d.querySelector("#or-nd-ok").onclick=cerrar; document.addEventListener("keydown",esc);
+  setTimeout(()=>d.querySelector("#or-nd-ok")?.focus(),0);
+}
 function _orTieneAvance(alm){
   try{
     const raw = localStorage.getItem(`or_tx41_${alm}`);
@@ -419,24 +470,66 @@ function modOR(){
 }
 
 // ── PASO 1: Selección de almacén ─────────────────────────────────────────────
+// ── Almacenes usados recientemente / con más frecuencia (por navegador) ──
+const _OR_USO_KEY = "or_alm_uso_v1";
+function _orUsoLeer(){ try{ return JSON.parse(localStorage.getItem(_OR_USO_KEY)||"{}")||{}; }catch(e){ return {}; } }
+function _orUsoRegistrar(alm){
+  if(!alm) return;
+  try{ const u=_orUsoLeer(); const r=u[alm]||{n:0,t:0}; r.n++; r.t=Date.now(); u[alm]=r; localStorage.setItem(_OR_USO_KEY,JSON.stringify(u)); }catch(e){}
+}
+function _orUsoLimpiar(){ try{ localStorage.removeItem(_OR_USO_KEY); }catch(e){} _mostrarPaso1Alm(); }
+function _orUsoRelativo(t){
+  const d=Math.floor((Date.now()-t)/86400000);
+  if(d<=0) return "hoy"; if(d===1) return "ayer"; if(d<30) return "hace "+d+" días";
+  const m=Math.floor(d/30); return "hace "+m+(m===1?" mes":" meses");
+}
+// Hasta 6: los 2 más usados + los más recientes, ordenados por último uso.
+function _orRecientes(alms){
+  const u=_orUsoLeer(), ok=new Set(alms);
+  const lista=Object.keys(u).filter(a=>ok.has(a)&&u[a]&&u[a].t);
+  if(!lista.length) return [];
+  const rec=[...lista].sort((a,b)=>u[b].t-u[a].t);
+  const frec=[...lista].sort((a,b)=>(u[b].n-u[a].n)||(u[b].t-u[a].t)).filter(a=>u[a].n>1).slice(0,2);
+  const set=new Set([...frec]);
+  for(const a of rec){ if(set.size>=6) break; set.add(a); }
+  return [...set].sort((a,b)=>u[b].t-u[a].t);
+}
 function _tplPaso1Alm(alms){
   _orCss();
   var tarjetas = "";
   for(var i=0; i<alms.length; i++){
     var alm = alms[i];
     var avance = _orTieneAvance(alm);
+    var sinDatos = !_orTieneDatos(alm);
     tarjetas +=
-      "<button class=\"or-tile" + (avance?" prog":"") + "\" data-alm=\"" + alm + "\" onclick=\"_mostrarBienvenidaOR('" + alm + "')\" style=\"animation-delay:" + (Math.min(i,24)*14) + "ms\">" +
-      (avance ? "<span class=\"b\">" + avance + " editados</span>" : "") +
+      "<button class=\"or-tile" + (avance?" prog":"") + (sinDatos?" off":"") + "\" data-alm=\"" + alm + "\" onclick=\"_orIrAreas('" + alm + "')\"" +
+      (sinDatos ? " aria-disabled=\"true\" title=\"Sin existencias en el TOTAL cargado\"" : "") + " style=\"animation-delay:" + (Math.min(i,24)*14) + "ms\">" +
+      (sinDatos ? "<span class=\"b\">Sin datos</span>" : (avance ? "<span class=\"b\">" + avance + " editados</span>" : "")) +
       "<span class=\"k\">" + alm + "</span>" +
       "<span class=\"n\">" + _orEsc(almName(alm)) + "</span></button>";
+  }
+  var recHtml = "";
+  var recs = _orRecientes(alms.filter(_orTieneDatos)), uso = _orUsoLeer();
+  if(recs.length){
+    recHtml = "<div id=\"or-rec-wrap\"><div class=\"or-lab or-rec-lab\" style=\"margin-top:8px\"><span>Recientes</span><button type=\"button\" onclick=\"_orUsoLimpiar()\" title=\"Borrar el historial de este equipo\">Limpiar</button></div>" +
+      "<div class=\"or-tiles or-rec\" style=\"margin-top:0\">";
+    for(var j=0;j<recs.length;j++){
+      var ra=recs[j], av=_orTieneAvance(ra), r=uso[ra];
+      recHtml += "<button class=\"or-tile" + (av?" prog":"") + "\" data-alm=\"" + ra + "\" onclick=\"_orIrAreas('" + ra + "')\" style=\"animation-delay:" + (j*20) + "ms\">" +
+        (av ? "<span class=\"b\">" + av + " editados</span>" : "") +
+        "<span class=\"k\">" + ra + "</span>" +
+        "<span class=\"n\">" + _orEsc(almName(ra)) + "</span>" +
+        "<span class=\"u\">" + _orUsoRelativo(r.t) + (r.n>1?" · "+r.n+" veces":"") + "</span></button>";
+    }
+    recHtml += "</div></div>";
   }
   return (
     "<div class=\"or\"><div class=\"or-wrap\">" +
     "<div class=\"or-head\"><div class=\"or-eyebrow\">Sistema auxiliar · TX41</div>" +
     "<h1>Orden de Reabasto</h1>" +
     "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + (window.consumosMensuales&&consumosMensuales.doc?" · Consumos " + consumosMensuales.periodoTxt():"") + "</p></div>" +
-    "<div class=\"or-lab\" style=\"margin-top:8px\">¿Con qué almacén vas a trabajar?</div>" +
+    recHtml +
+    "<div class=\"or-lab\" style=\"margin-top:" + (recHtml?"18":"8") + "px\">" + (recHtml?"Todos los almacenes":"¿Con qué almacén vas a trabajar?") + "</div>" +
     "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"or-alm-search\" placeholder=\"Buscar almacén por clave o nombre\" autocomplete=\"off\" oninput=\"_filtrarAlmMenu(this.value)\"></div>" +
     "<div id=\"or-alm-grid\" class=\"or-tiles\">" + tarjetas + "</div>" +
     _tplOrHerramientas() +
@@ -471,6 +564,9 @@ function _tplOrHerramientas(){
   return "<div class=\"or-tools\"><h3>" + (hay ? "Avance guardado" : "Respaldos") + "</h3>" + cuerpo + "</div>";
 }
 
+function _orIrAreas(alm){
+  if(!_orTieneDatos(alm)){ _orSinDatos(alm); return; }
+  (window.conCarga||((f)=>f()))(()=>_mostrarBienvenidaOR(alm), "Preparando datos para OR", alm+" · "+almName(alm)); }
 function _mostrarPaso1Alm(){
   const alms = consumosDisp();
   $("#moduleView").innerHTML = _tplPaso1Alm(alms);
@@ -490,6 +586,7 @@ function _orAreaTieneAvance(area){
 
 function _filtrarAlmMenu(q){
   const q2 = q.toLowerCase();
+  const rw = document.getElementById("or-rec-wrap"); if(rw) rw.style.display = q2 ? "none" : "";
   document.querySelectorAll("#or-alm-grid button[data-alm]").forEach(btn => {
     const alm  = btn.dataset.alm.toLowerCase();
     const nom  = almName(btn.dataset.alm).toLowerCase();
@@ -500,7 +597,8 @@ function _filtrarAlmMenu(q){
 // ── PASO 2: Selección de área ─────────────────────────────────────────────────
 function _mostrarBienvenidaOR(almSeleccionado){
   _orCss();
-  if(almSeleccionado) orAlm = almSeleccionado;
+  if(almSeleccionado && !_orTieneDatos(almSeleccionado)){ _orSinDatos(almSeleccionado); return; }
+  if(almSeleccionado){ orAlm = almSeleccionado; _orUsoRegistrar(almSeleccionado); }
   _orCargar();
 
   const cons    = DB.consumos?.[orAlm] || {};
@@ -542,9 +640,21 @@ function _mostrarBienvenidaOR(almSeleccionado){
     "</div></div>";
 }
 
+function _tplCargandoOR(area){
+  return "<div class=\"or\"><div class=\"or-wrap\">" +
+    "<div class=\"or-crumb\"><span style=\"padding:3px 7px\">‹ Áreas</span><span class=\"sep\">/</span><b>" + _orEsc(orAlm) + "</b></div>" +
+    "<div class=\"or-load\" role=\"status\" aria-live=\"polite\"><span class=\"or-spin\" aria-hidden=\"true\"></span>" +
+    "<div class=\"t\">Preparando datos para OR</div>" +
+    "<div class=\"s\">" + _orEsc(almName(orAlm)) + " · " + (area ? _orEsc(area) : "Todas las áreas") + "</div>" +
+    "<div class=\"or-skel\"><i></i><i></i><i></i><i></i></div></div></div></div>";
+}
 function _iniciarOR(area){
   _orAreaSel = area;
-  _modORPanel();
+  _orCss();
+  // 1) pinta la pantalla de carga; 2) en el siguiente cuadro hace el cálculo pesado
+  $("#moduleView").innerHTML = _tplCargandoOR(area);
+  window.scrollTo(0,0);
+  requestAnimationFrame(()=>setTimeout(()=>{ try{ _modORPanel(); }catch(e){ console.error(e); $("#moduleView").innerHTML="<div class=\"panel\"><div class=\"soon\"><p>No se pudo abrir la OR: "+_orEsc(e.message||e)+"</p></div></div>"; } },30));
 }
 
 function _tplPanelOR(orAlm, mCPM, mStk, areaSel){

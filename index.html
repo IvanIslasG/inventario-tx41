@@ -506,6 +506,20 @@
     #gate .g-foot{position:static;margin-top:22px}
   }
   @media (prefers-reduced-motion:reduce){#gate *{animation:none !important;transition:none !important}#gate .g-tiles i{opacity:1}}
+  /* ===== Pantalla de carga genérica (conCarga). Aparece con retraso para no parpadear en cambios rápidos ===== */
+  .tx-load{display:flex;flex-direction:column;align-items:center;gap:6px;padding:56px 16px 28px;opacity:0;animation:txLoadIn .25s ease-out .1s forwards}
+  .tx-load.mini{padding:34px 16px 22px}
+  .tx-spin{width:34px;height:34px;border-radius:50%;border:3px solid #eaf1fb;border-top-color:var(--primary,#0a4ea3);animation:txSpin .8s linear infinite;margin-bottom:8px}
+  .tx-load.mini .tx-spin{width:26px;height:26px;border-width:2.5px;margin-bottom:4px}
+  .tx-load .t{font-weight:600;font-size:15px;color:var(--ink,#0f1b2d)}
+  .tx-load .s{font-size:12.5px;color:var(--muted,#5b6b80)}
+  .tx-skel{width:100%;max-width:760px;margin-top:24px;display:grid;gap:9px}
+  .tx-skel i{display:block;height:34px;border-radius:9px;background:linear-gradient(90deg,#eef2f7 25%,#f7f9fc 50%,#eef2f7 75%);background-size:200% 100%;animation:txShim 1.3s ease-in-out infinite}
+  .tx-skel i:nth-child(2){opacity:.8}.tx-skel i:nth-child(3){opacity:.6}.tx-skel i:nth-child(4){opacity:.4}
+  @keyframes txLoadIn{to{opacity:1}}
+  @keyframes txSpin{to{transform:rotate(360deg)}}
+  @keyframes txShim{from{background-position:200% 0}to{background-position:-200% 0}}
+  @media (prefers-reduced-motion:reduce){.tx-spin{animation-duration:2.4s}.tx-skel i{animation:none}.tx-load{animation-duration:.01s}}
 </style>
 </head>
 <body>
@@ -731,6 +745,26 @@ function mostrarMenu(){
   $("#moduleView").hidden=true; $("#menuView").hidden=false;
   renderMenu();
 }
+
+/* ============ PANTALLA DE CARGA GENÉRICA ============
+   conCarga(fn, titulo, sub, host): pinta el indicador y en el siguiente cuadro corre fn (el cálculo pesado).
+   Si fn termina rápido, el indicador nunca llega a verse (aparece con 160 ms de retraso). */
+function conCarga(fn, titulo, sub, host){
+  const h = host ? (typeof host==="string" ? document.querySelector(host) : host) : $("#moduleView");
+  if(!h){ fn(); return; }
+  const mini = h!==$("#moduleView");
+  const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+  h.innerHTML = `<div class="tx-load${mini?" mini":""}" role="status" aria-live="polite"><span class="tx-spin" aria-hidden="true"></span>`+
+    `<div class="t">${esc(titulo||"Cargando…")}</div>${sub?`<div class="s">${esc(sub)}</div>`:""}`+
+    (mini?"":`<div class="tx-skel"><i></i><i></i><i></i><i></i></div>`)+`</div>`;
+  if(!mini) window.scrollTo(0,0);
+  requestAnimationFrame(()=>setTimeout(()=>{
+    try{ fn(); }
+    catch(e){ console.error(e); h.innerHTML=`<div class="panel"><div class="soon"><p>No se pudo abrir esta pantalla: ${esc(e.message||e)}</p></div></div>`; }
+  },30));
+}
+window.conCarga = conCarga;
+
 function abrirModulo(id){
   // Tarjetas con URL externa — abrir en nueva pestaña
   const card = [{id:"inventario"},{id:"analisis"},{id:"directorio"},{id:"or"},{id:"conteo"},{id:"config"},
@@ -747,7 +781,9 @@ function abrirModulo(id){
   if(id==="guias"){ _guiasAreaSel=null; }
   // OR y Análisis usan todo el ancho (tablas con muchas columnas); el resto respeta max-width
   document.querySelector("main").classList.toggle("fullwidth", id==="or" || id==="analisis");
-  ({inventario:modInventario, analisis:modAnalisis, directorio:modDirectorio, or:modOR, conteo:modConteo, config:modConfig, guias:modGuias}[id])();
+  const _titulos={inventario:"Existencias",analisis:"Análisis",directorio:"Directorio",or:"Orden de Reabasto",conteo:"Inventario físico",config:"Configuración",guias:"Guías"};
+  const _fn=({inventario:modInventario, analisis:modAnalisis, directorio:modDirectorio, or:modOR, conteo:modConteo, config:modConfig, guias:modGuias}[id]);
+  conCarga(()=>_fn(), id==="or" ? "Preparando datos para OR" : "Abriendo "+(_titulos[id]||"módulo"));
 }
 
 /* ============ HELPERS DE DATOS ============ */

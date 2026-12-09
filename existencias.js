@@ -213,7 +213,7 @@ function renderSelectorAlmacen(){
     grid.querySelectorAll(".ex-grp").forEach(g=>{ g.style.display=[...g.querySelectorAll(".ex-tile")].some(t=>t.style.display!=="none")?"":"none"; });
   };
   grid.querySelectorAll(".ex-tile").forEach(el=>{
-    el.onclick=()=>{ if(el.classList.contains("off")) return; invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; modInventario(); window.scrollTo(0,0); };
+    el.onclick=()=>{ if(el.classList.contains("off")) return; invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; (window.conCarga||((f)=>f()))(modInventario,"Cargando áreas",el.dataset.alm); window.scrollTo(0,0); };
   });
   if(!/Mobi|Android/i.test(navigator.userAgent||"")) $("#almSearch").focus();
 }
@@ -248,7 +248,7 @@ function renderAreasInv(){
       <p>${_exEsc(alm)}${almInfo.centro_desc?" · "+_exEsc(almInfo.centro_desc):""} · Elige un área para consultar, contar o exportar.</p></div>
     <div class="ex-areas">${AREAS.map((a,i)=>card(a,i,false)).join("")}${card(TODO,AREAS.length,true)}</div></div>`;
   $("#invCambiarAlm").onclick=()=>{ invAlmacenSel=null; modInventario(); window.scrollTo(0,0); };
-  const abrir=c=>{ invSel=c.dataset.a; invSort={col:"exist",dir:-1}; renderDetalleInv(); window.scrollTo(0,0); };
+  const abrir=c=>{ invSel=c.dataset.a; invSort={col:"exist",dir:-1}; (window.conCarga||((f)=>f()))(renderDetalleInv,"Cargando existencias",(typeof invAlmacenSel==="string"?invAlmacenSel+" · ":"")+c.dataset.a); window.scrollTo(0,0); };
   $("#moduleView").querySelectorAll(".ex-area").forEach(c=>{
     c.onclick=()=>abrir(c);
     c.onkeydown=e=>{ if(e.target===c&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); abrir(c); } };

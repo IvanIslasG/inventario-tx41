@@ -189,7 +189,8 @@ function modAnalisis(){
         if(anTab_==="critico") anCriticoAlmSel=null;
         if(anTab_==="buscar") anBuscarCatSel=null;
         if(anTab_==="sustitutos") anSustExpandido=null;
-        modAnalisis();
+        const tit={cat:"Distribución por catálogo",alm:"Distribución por almacén",critico:"Críticos",buscar:"Encontrar material",sustitutos:"Por sustitutos"}[anTab_];
+        (window.conCarga||((f)=>f()))(modAnalisis, "Abriendo "+tit, "");
       };
       c.onclick=go; c.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
     });
@@ -330,7 +331,7 @@ function modAnalisis(){
             <div class="code">${a}</div>
             <div class="name">${anNombre(a)}${a===DIST()?" — Distribuidor":""}</div>
           </div>`).join("")}`;
-      picker?.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>{ anCriticoAlmSel=el.dataset.a; modAnalisis(); });
+      picker?.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>{ anCriticoAlmSel=el.dataset.a; (window.conCarga||((f)=>f()))(modAnalisis, "Calculando críticos", anCriticoAlmSel+" · "+anNombre(anCriticoAlmSel)); });
     } else {
       anRenderCriticos(anCriticoAlmSel);
       $("#an-crit-cambiar")?.addEventListener("click",()=>{ anCriticoAlmSel=null; modAnalisis(); });
@@ -399,7 +400,8 @@ function modAnalisis(){
     };
     almInp.addEventListener("focus",()=>{ almInp.oninput(); });
     almSugs.addEventListener("pointerdown",e=>{ const t=e.target.closest("[data-a]"); if(!t) return;
-      almHid.value=t.dataset.a; almInp.value=t.dataset.a+" — "+anNombre(t.dataset.a); almSugs.style.display="none"; anRenderAlm(); });
+      almHid.value=t.dataset.a; almInp.value=t.dataset.a+" — "+anNombre(t.dataset.a); almSugs.style.display="none";
+      (window.conCarga||((f)=>f()))(anRenderAlm, "Calculando distribución", t.dataset.a+" · "+anNombre(t.dataset.a), "#an-tabla-alm"); });
     $("#an-alm-buscar").oninput=()=>{ if(almHid.value) anRenderAlm(); };
     $("#an-solo-pos").onchange=()=>{ if(almHid.value) anRenderAlm(); };
     $("#an-btn-exp-alm").onclick=anExportarAlm;

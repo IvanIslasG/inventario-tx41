@@ -177,6 +177,9 @@ function modConteo(){
 }
 
 function iniciarConteo(area){
+  (window.conCarga||((f)=>f()))(()=>_iniciarConteoReal(area), "Preparando inventario", area);
+}
+function _iniciarConteoReal(area){
   _conteoAreaActual = area;
   _cPendCargar();
   // Cargar datos guardados de localStorage
