@@ -527,7 +527,7 @@
   body{background:transparent}
   body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
   body::before{background:#eaf3fc url(fondo-claro.webp) center/cover no-repeat}
-  body::after{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.6))}
+  body::after{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.7))}
   body:has(#menuView:not([hidden]))::before{background:#04214f url(fondo-oscuro.webp) center/cover no-repeat}
   body:has(#menuView:not([hidden]))::after{background:rgba(3,22,56,.12)}
   body:has(#menuView:not([hidden])) .menu-h h1{color:#fff}
@@ -545,6 +545,68 @@
         box-shadow:0 10px 40px rgba(10,50,110,.14),0 0 0 1px rgba(10,78,163,.08)}
   #gate .g-foot{position:absolute}
   @media (max-width:860px){#gate .g-art{background-position:center}}
+
+  /* ===== Legibilidad sobre el fondo: cada módulo vive en un panel casi sólido; el fondo queda en los márgenes ===== */
+  #moduleView{background:rgba(255,255,255,.93);border:1px solid rgba(10,78,163,.10);border-radius:14px;
+        padding:14px 16px 22px;box-shadow:0 6px 28px rgba(10,50,110,.08);min-height:calc(100vh - 150px)}
+  main.fullwidth #moduleView{padding:12px 14px 20px}
+  .muted,.hint,small{color:#506074}
+  @media (max-width:700px){#moduleView{padding:10px 10px 18px;border-radius:10px}}
+
+  /* ===== Guías de Embarque (diseño utilitario). Solo estilos: la lógica y los botones no cambian ===== */
+  .gu .gu-wrap{max-width:940px;margin:0 auto}
+  .gu .gu-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:2px 0 14px;
+        padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .gu .gu-title h1{margin:0 0 2px;font-size:19px;font-weight:650;letter-spacing:-.1px;color:var(--ink)}
+  .gu .gu-title p{margin:0;font-size:12.5px;color:#506074}
+  .gu .gu-title p b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .gu .gu-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border-radius:8px;
+        border:1px solid #c9d4e2;background:#fff;color:var(--primary);font:600 12.5px/1 inherit;cursor:pointer;white-space:nowrap;
+        transition:background .12s,border-color .12s,box-shadow .12s}
+  .gu .gu-btn:hover:not(:disabled){background:#f1f6fd;border-color:#9db8dc}
+  .gu .gu-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .gu .gu-btn:disabled{opacity:.45;cursor:not-allowed}
+  .gu .gu-btn.pri{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 1px 2px rgba(5,30,70,.25)}
+  .gu .gu-btn.pri:hover:not(:disabled){background:var(--primary-d);border-color:var(--primary-d)}
+  .gu .gu-btn.lg{height:40px;padding:0 20px;font-size:13.5px}
+  .gu .gu-btn.sm{height:28px;padding:0 10px;font-size:11.5px}
+  .gu .gu-btn.dng{color:#c0392b;border-color:#e6c4c0}
+  .gu .gu-btn.dng:hover:not(:disabled){background:#fdf1f0;border-color:#d9928b}
+  .gu .gu-bk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:7px 10px;background:#f4f7fb;
+        border:1px solid var(--line);border-radius:9px;font-size:12px}
+  .gu .gu-bk-l{color:#506074}
+  .gu .gu-bk-v{color:var(--ink);font-weight:650;word-break:break-all}
+  .gu .gu-draft{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:11px 14px;background:#fff8e6;
+        border:1px solid #ecc766;border-left:4px solid #e0a526;border-radius:9px}
+  .gu .gu-draft>div:first-child{flex:1;min-width:220px}
+  .gu .gu-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .gu .gu-search{flex:1 1 240px;min-width:200px;height:34px;padding:0 12px 0 34px;border:1px solid #c9d4e2;border-radius:8px;font:inherit;font-size:13px;
+        background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") 11px center no-repeat}
+  .gu .gu-search:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(10,78,163,.15)}
+  .gu .gu-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+  .gu .gu-adv{margin-top:18px}
+  .gu .gu-adv summary{font-size:11.5px;color:#506074;cursor:pointer;list-style:none;display:inline-block}
+  .gu .gu-adv .gu-btn{display:flex;margin-top:8px}
+  .gu .guia-areas-grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-bottom:4px}
+  .gu .guia-area-card{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-align:left;padding:9px 12px;
+        border-radius:9px;border:1px solid var(--line);background:#fff;box-shadow:none}
+  .gu .guia-area-card:hover{transform:none;border-color:#9db8dc;box-shadow:none;background:#f6f9fd}
+  .gu .guia-area-card .ga-n{grid-row:1 / span 2;font-size:21px;min-width:26px;text-align:center}
+  .gu .guia-area-card .ga-t{margin:0;font-size:12.5px}
+  .gu .guia-area-card .ga-s{margin:0;font-size:11px}
+  .gu .guia-area-card.abierta{background:#e8f0fb;border-color:var(--primary);box-shadow:inset 3px 0 0 var(--primary)}
+  .gu .guia-panel-head{margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:var(--ink)}
+  .gu .guia-item{border-radius:8px;border:1px solid var(--line);padding:9px 12px;background:#fff;transition:background .12s,border-color .12s}
+  .gu .guia-item:hover{background:#f6f9fd;border-color:#b9cbe4}
+  .gu .guia-item .gi-t{font-size:13px}
+  /* Pantallas de captura (Nueva guía, materiales, revisión): mismo lenguaje en campos y botones */
+  .gu input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.gu-search),.gu select,.gu textarea{
+        border:1px solid #c9d4e2 !important;border-radius:8px !important;background-color:#fff;transition:border-color .12s,box-shadow .12s}
+  .gu input:focus:not(.gu-search),.gu select:focus,.gu textarea:focus{outline:none;border-color:var(--primary) !important;box-shadow:0 0 0 3px rgba(10,78,163,.15)}
+  .gu button[style*="background:white"],.gu button[style*="background:var(--primary)"]{border-radius:8px !important;border-width:1px !important}
+  .gu button[style*="background:var(--primary)"]{box-shadow:0 1px 2px rgba(5,30,70,.25)}
+  .gu button[style*="padding:14px"]{padding:11px 16px !important;font-size:14px !important}
+  .gu label{letter-spacing:.5px}
 </style>
 </head>
 <body>
@@ -800,6 +862,7 @@ function abrirModulo(id){
   $("#backBtn").onclick=mostrarMenu;
   clearCtx();
   $("#menuView").hidden=true; $("#moduleView").hidden=false;
+  $("#moduleView").classList.toggle("gu", id==="guias");
   window.scrollTo(0,0);
   if(id==="inventario"){ invAlmacenSel=null; invSel=null; }
   if(id==="conteo"){ _conteoAlmSel=null; _conteoAreaActual=""; _conteoData={}; }

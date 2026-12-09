@@ -816,17 +816,14 @@ function modGuias(){
     var dd = draft.datos;
     var cuando = new Date(draft.guardado).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
     draftHtml =
-      "<div style=\"background:#fff8e1;border:1.5px solid #f0c93a;border-radius:12px;padding:14px 16px;margin-bottom:14px;" +
-      "display:flex;align-items:center;gap:12px;flex-wrap:wrap\">" +
+      "<div class=\"gu-draft\">" +
       "<div style=\"flex:1;min-width:220px\">" +
       "<div style=\"font-weight:700;font-size:13.5px\">📝 Hay una guía sin terminar</div>" +
       "<div style=\"font-size:12px;color:var(--muted);margin-top:2px\">" +
       (dd.area||"Sin área") + (dd.folio?(" · No. "+dd.folio):"") + (dd.destino?(" · "+_guiasDestinoEtiquetaHtml(dd.destino)):"") +
       " · " + (dd.lineas?dd.lineas.length:0) + " línea(s) · respaldada " + cuando + "</div></div>" +
-      "<button onclick=\"_guiasDraftRetomar()\" style=\"padding:8px 16px;background:var(--primary);color:#fff;" +
-      "border:none;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit\">Continuar</button>" +
-      "<button onclick=\"_guiasDraftDescartar()\" style=\"padding:8px 14px;background:none;color:#a8390f;" +
-      "border:1.5px solid #f0c93a;border-radius:8px;font-size:12.5px;cursor:pointer;font-family:inherit\">Descartar</button>" +
+      "<button class=\"gu-btn pri\" onclick=\"_guiasDraftRetomar()\">Continuar</button>" +
+      "<button class=\"gu-btn dng\" onclick=\"_guiasDraftDescartar()\">Descartar</button>" +
       "</div>";
   }
 
@@ -835,75 +832,52 @@ function modGuias(){
 
   var _bkNombre = ""; try{ _bkNombre = localStorage.getItem(_GUIAS_LS_BKCARPETA) || ""; }catch(e){}
   var _bkRuta = ""; try{ _bkRuta = localStorage.getItem(_GUIAS_LS_BKRUTA) || ""; }catch(e){}
-  var _bkBtn = "padding:5px 11px;background:white;border:1.5px solid var(--line);border-radius:8px;" +
-    "font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--primary)";
+  var _bkB = "class=\"gu-btn sm\"";
   var bkHtml =
-    "<div style=\"display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);" +
-    "margin-bottom:10px;padding:8px 12px;background:white;border:1.5px solid var(--line);border-radius:10px\">" +
-    "<span>&#128193; Respaldos en:</span>" +
-    "<b style=\"color:var(--primary);word-break:break-all\">" +
+    "<div class=\"gu-bk\">" +
+    "<span class=\"gu-bk-l\">&#128193; Respaldos en</span>" +
+    "<b class=\"gu-bk-v\">" +
       (_bkNombre ? (_bkRuta || _bkNombre).replace(/</g,"&lt;") : "Descargas (predeterminada)") + "</b>" +
-    (_bkNombre && _bkRuta && _bkRuta !== _bkNombre ? "<span style=\"font-size:11px\">(carpeta «" + _bkNombre.replace(/</g,"&lt;") + "»)</span>" : "") +
+    (_bkNombre && _bkRuta && _bkRuta !== _bkNombre ? "<span class=\"gu-bk-l\">(carpeta «" + _bkNombre.replace(/</g,"&lt;") + "»)</span>" : "") +
     "<span style=\"flex:1\"></span>" +
     (_guiasFsSoportado() ?
-      "<button onclick=\"_guiasBkElegirCarpeta()\" style=\"" + _bkBtn + "\">" + (_bkNombre ? "Cambiar carpeta" : "Elegir carpeta") + "</button>" +
-      (_bkNombre ? "<button onclick=\"_guiasBkEditarRuta()\" style=\"" + _bkBtn + "\">" + (_bkRuta ? "Editar dirección" : "Poner dirección") + "</button>" : "") +
-      (_bkNombre ? "<button onclick=\"_guiasBkQuitarCarpeta()\" style=\"" + _bkBtn + ";color:#dc2626\">Quitar</button>" : "")
-      : "<span style=\"font-size:11px\">(elegir carpeta requiere Chrome o Edge)</span>") +
-    "<button onclick=\"_guiasBkAhora()\" style=\"" + _bkBtn + "\">Respaldar ahora</button>" +
+      "<button " + _bkB + " onclick=\"_guiasBkElegirCarpeta()\">" + (_bkNombre ? "Cambiar carpeta" : "Elegir carpeta") + "</button>" +
+      (_bkNombre ? "<button " + _bkB + " onclick=\"_guiasBkEditarRuta()\">" + (_bkRuta ? "Editar dirección" : "Poner dirección") + "</button>" : "") +
+      (_bkNombre ? "<button class=\"gu-btn sm dng\" onclick=\"_guiasBkQuitarCarpeta()\">Quitar</button>" : "")
+      : "<span class=\"gu-bk-l\">(elegir carpeta requiere Chrome o Edge)</span>") +
+    "<button " + _bkB + " onclick=\"_guiasBkAhora()\">Respaldar ahora</button>" +
     "</div>";
 
+  $("#moduleView").classList.add("gu");
+  var totalGuias = hist.length;
   $("#moduleView").innerHTML =
-    "<div style=\"max-width:900px;margin:0 auto;padding:16px 0\">" +
-    "<div class=\"menu-h\" style=\"margin-bottom:14px\">" +
-    "<h1>Guías de Embarque</h1>" +
-    "<p>" + DIST() + " &middot; " + hist.length + " guía" + (hist.length===1?"":"s") + " guardada" + (hist.length===1?"":"s") +
-    " &middot; último respaldo automático: " + ultBkTxt + "</p>" +
+    "<div class=\"gu-wrap\">" +
+    "<div class=\"gu-head\">" +
+      "<div class=\"gu-title\">" +
+        "<h1>Guías de Embarque</h1>" +
+        "<p>" + DIST() + " &middot; <b>" + totalGuias + "</b> guía" + (totalGuias===1?"":"s") + " guardada" + (totalGuias===1?"":"s") +
+        " &middot; último respaldo automático: " + ultBkTxt + "</p>" +
+      "</div>" +
+      "<button class=\"gu-btn pri lg\" onclick=\"_guiasDraftBorrar();_guiaActual=null;_guiaEditandoOriginal=null;_guiasNueva()\">+ Nueva guía</button>" +
     "</div>" +
     draftHtml + bkHtml +
 
-    "<button onclick=\"_guiasDraftBorrar();_guiaActual=null;_guiaEditandoOriginal=null;_guiasNueva()\"" +
-    " style=\"width:100%;padding:14px;background:var(--primary);color:white;border:none;" +
-    "border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;" +
-    "margin-bottom:10px\">+ Nueva guía de embarque</button>" +
-
-    "<div style=\"display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap\">" +
-    "<button id=\"btnExportSel\" disabled onclick=\"_guiasExportarSeleccion(_guiasGetSeleccionados())\"" +
-    " style=\"flex:1;min-width:150px;padding:9px;background:white;border:1.5px solid var(--line);border-radius:10px;" +
-    "font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--primary);\">" +
-    "Exportar seleccionadas</button>" +
-    "<button id=\"btnBorrarSel\" disabled onclick=\"_guiasBorrarSeleccionadas()\"" +
-    " style=\"flex:1;min-width:150px;padding:9px;background:white;border:1.5px solid var(--line);border-radius:10px;" +
-    "font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;color:#dc2626;\">" +
-    "Borrar seleccionadas</button>" +
+    "<div class=\"gu-bar\">" +
+      "<input type=\"search\" id=\"guiaSearch\" class=\"gu-search\" placeholder=\"Buscar por folio, destino o área...\">" +
+      "<button id=\"btnExportSel\" class=\"gu-btn\" disabled onclick=\"_guiasExportarSeleccion(_guiasGetSeleccionados())\">Exportar seleccionadas</button>" +
+      "<button id=\"btnBorrarSel\" class=\"gu-btn dng\" disabled onclick=\"_guiasBorrarSeleccionadas()\">Borrar seleccionadas</button>" +
+      "<span class=\"gu-sep\"></span>" +
+      "<button class=\"gu-btn\" onclick=\"_guiasExportarTodo()\">Exportar todo</button>" +
+      "<button class=\"gu-btn\" onclick=\"_guiasImportar()\">&#8679; Importar</button>" +
     "</div>" +
-
-    "<div style=\"display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap\">" +
-    "<button onclick=\"_guiasExportarTodo()\"" +
-    " style=\"flex:1;min-width:150px;padding:9px;background:white;border:1.5px solid var(--line);border-radius:10px;" +
-    "font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--primary)\">" +
-    "Exportar todo</button>" +
-    "<button onclick=\"_guiasImportar()\"" +
-    " style=\"flex:1;min-width:150px;padding:9px;background:white;border:1.5px solid var(--line);border-radius:10px;" +
-    "font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--primary)\">" +
-    "&#8679; Importar</button>" +
-    "</div>" +
-
-    "<details style=\"margin-bottom:18px\">" +
-    "<summary style=\"font-size:11px;color:var(--muted);cursor:pointer;list-style:none;" +
-    "display:inline-block\">&#9881; Opciones avanzadas</summary>" +
-    "<button onclick=\"_guiasBDExportarSemilla()\"" +
-    " style=\"margin-top:8px;width:100%;padding:7px;background:none;border:1px dashed var(--line);" +
-    "border-radius:8px;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted)\">" +
-    "Generar código de semilla de empaques</button>" +
-    "</details>" +
-
-    "<input type=\"search\" id=\"guiaSearch\" placeholder=\"Buscar por folio, destino o área...\"" +
-    " style=\"width:100%;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;" +
-    "font-family:inherit;font-size:13px;margin-bottom:14px;box-sizing:border-box\">" +
 
     "<div class=\"guia-areas-grid\" id=\"guiaAreasGrid\">" + tarjetas + "</div>" +
     "<div id=\"guiaPanel\"></div>" +
+
+    "<details class=\"gu-adv\">" +
+      "<summary>&#9881; Opciones avanzadas</summary>" +
+      "<button class=\"gu-btn sm\" onclick=\"_guiasBDExportarSemilla()\">Generar código de semilla de empaques</button>" +
+    "</details>" +
     "</div>";
 
   $("#guiaAreasGrid").querySelectorAll(".guia-area-card").forEach(function(card){
