@@ -71,6 +71,8 @@ const OR_CSS = `
 .or-modal h3{margin:0 0 8px;font-size:16px}
 .or-modal p{margin:0 0 16px;font-size:13px;color:var(--or-mut);line-height:1.5}
 .or-modal p b{color:var(--or-ink)}
+#orTable tr.or-more td{text-align:center;padding:12px;background:#f6f8fb;color:var(--or-mut);font-size:12.5px}
+#orTable tr.or-more .or-btn{margin-left:8px;height:28px;padding:0 12px}
 .or-rec-lab{display:flex;align-items:center;justify-content:space-between}
 .or-rec-lab button{border:0;background:none;color:var(--or-mut);font:inherit;font-size:11px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 7px;border-radius:6px;cursor:pointer}
 .or-rec-lab button:hover{background:var(--or-tint);color:var(--or-pri)}
@@ -682,6 +684,7 @@ function _tplPanelOR(orAlm, mCPM, mStk, areaSel){
     Object.keys(ESTADOS_OR).map(k=>`<option value="${k}">${ESTADOS_OR[k].label}</option>`).join("") + "</select>" +
     "<span class=\"or-end\">" +
     "<button class=\"or-btn\" onclick=\"_orAbrirSolicitud()\">📋 Solicitud de correo</button>" +
+    "<button class=\"or-btn\" id=\"orExportExc\" title=\"Excel solo con los catálogos en excedente (existencia mayor a 3 meses de consumo)\">⇩ Excedentes</button>" +
     "<button class=\"or-btn pri\" id=\"orExport\">⇩ Exportar OR</button>" +
     "</span></div>" +
     "<div class=\"or-sum\"><span id=\"orResumen\"></span>" +
@@ -744,9 +747,10 @@ function _modORPanel(){
 
   ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=()=>{_orHintMeses();pintarOR();}; el.onchange=()=>{_orHintMeses();pintarOR();}; });
   _orHintMeses();
-  const orSearchEl=$("#orSearch"); if(orSearchEl){ orSearchEl.oninput=()=>{ _actualizarNGOpts(); _orAnim=false; pintarOR(); _orAnim=true; }; }
+  const orSearchEl=$("#orSearch"); if(orSearchEl){ let _orT=null; orSearchEl.oninput=()=>{ clearTimeout(_orT); _orT=setTimeout(()=>{ _actualizarNGOpts(); _orAnim=false; pintarOR(); _orAnim=true; },180); }; }
   ["orSolo","orSoloX","orExced","orSoloD041","orEstadoFiltro"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=pintarOR; });
   $("#orExport").onclick=_mostrarResumenOR;
+  const bExc=$("#orExportExc"); if(bExc) bExc.onclick=_orExportarExcedentes;
 
   // Autocomplete nombre genérico — filtra por área activa
   function _actualizarNGOpts(){
@@ -953,10 +957,15 @@ function _orNGToggleMobile(){
   if(btn) btn.textContent = (open ? "▲" : "▼") + " Filtrar por grupo (NG)";
 }
 
-function _orCalcFila(cat, orAlmParam){
-  const alm=orAlmParam||orAlm, D=DIST();
+// Parámetros de la pantalla, leídos UNA vez por cálculo (antes se leían del DOM por cada fila).
+function _orParams(orAlmParam){
+  return { alm:orAlmParam||orAlm, D:DIST(),
+           mCPM:Math.max(1,+$("#orMCPM")?.value||6), mStk:Math.max(0.1,+$("#orMS")?.value||1.5) };
+}
+function _orCalcFila(cat, orAlmParam, P){
+  P = P || _orParams(orAlmParam);
+  const alm=P.alm, D=P.D, mCPM=P.mCPM, mStk=P.mStk;
   const cons=DB.consumos?.[alm]||{};
-  const mCPM=Math.max(1,+$("#orMCPM")?.value||6), mStk=Math.max(0.1,+$("#orMS")?.value||1.5);
   const _cv = (typeof consumoVentana==="function") ? consumoVentana(alm,cat,mCPM) : null;
   const consumo = (_cv!==null) ? _cv : (cons[cat] || 0);
   const info=mat(cat), ng=ngDe(cat)||"SIN SUSTITUTO";
@@ -978,10 +987,8 @@ function _orCalcFila(cat, orAlmParam){
 }
 
 function calcularOR(){
-  const out=[];
-  for(const cat of Object.keys(DB.materiales||{})){
-    out.push(_orCalcFila(cat));
-  }
+  const P=_orParams(), cats=Object.keys(DB.materiales||{}), out=new Array(cats.length);
+  for(let i=0;i<cats.length;i++) out[i]=_orCalcFila(cats[i],null,P);
   return out;
 }
 
@@ -994,17 +1001,18 @@ function filasOR(){
   const soloExc=$("#orExced")?.checked;
   const fEstado=$("#orEstadoFiltro")?.value||"";
 
+  const soloD=!!$("#orSoloD041")?.checked, ngSel=_orNGSeleccionados, hayNG=ngSel.size>0;
   let rows=calcularOR().filter(r=>{
     if(q && !(r.cat.toLowerCase().includes(q)||(r.desc||"").toLowerCase().includes(q))) return false;
     if(fArea && r.area!==fArea) return false;
     // Filtro sidebar NG — si hay selección parcial, filtrar
-    if(_orNGSeleccionados.size > 0 && !_orNGSeleccionados.has(r.ng)) return false;
+    if(hayNG && !ngSel.has(r.ng)) return false;
 
     if(soloCal && r.calcSurtir<=0) return false;
     if(soloX && r.xsurtir<=0) return false;
     if(soloExc && !r.excedente) return false;
     if(fEstado && r.estado!==fEstado) return false;
-    if($("#orSoloD041")?.checked && (r.exD||0) <= 0) return false;
+    if(soloD && (r.exD||0) <= 0) return false;
     return true;
   });
 
@@ -1013,6 +1021,48 @@ function filasOR(){
   const numCols=["consumo","cpm","exAux","exD","calcSurtir","xsurtir","mdInv"];
   rows.sort((a,b)=> numCols.includes(c)?((a[c]??-1)-(b[c]??-1))*k:String(a[c]||"").localeCompare(String(b[c]||""))*k);
   return rows;
+}
+
+// ── Exportar solo excedentes (existencia > 3 meses de consumo). Respeta Área y grupos NG elegidos;
+//    ignora los chips, el estado y la búsqueda para no devolver un archivo vacío por un filtro olvidado.
+function _orFilasExcedentes(){
+  const fArea=_orAreaSel||"", ngSel=_orNGSeleccionados, hayNG=ngSel.size>0;
+  return calcularOR().filter(r=>{
+    if(!r.excedente) return false;
+    if(fArea && r.area!==fArea) return false;
+    if(hayNG && !ngSel.has(r.ng)) return false;
+    return r.exAux>0;
+  }).map(r=>({...r, exceso: r.exAux-3*r.cpm}))
+    .sort((a,b)=>b.exceso-a.exceso);
+}
+function _orExportarExcedentes(){
+  if(typeof XLSX==="undefined"){ alert("No se pudo cargar el generador de Excel."); return; }
+  const rows=_orFilasExcedentes();
+  const alm=orAlm, nom=almName(alm);
+  if(!rows.length){ alert("No hay excedentes en "+alm+(_orAreaSel?" ("+_orAreaSel+")":"")+" con los grupos seleccionados."); return; }
+  const mCPM=Math.max(1,+$("#orMCPM")?.value||6);
+  const hoy=new Date().toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"});
+  const totExceso=rows.reduce((s,r)=>s+r.exceso,0);
+  const enc=["Catálogo","Descripción","UM","Área","Nombre genérico","Consumo","CPM","Exist. "+alm,"Meses de inventario","Excedente (pzas)","Exist. D041"];
+  const aoa=[
+    [`Excedentes · ${alm} · ${nom}`],
+    [`Fecha: ${hoy}   ·   Área: ${_orAreaSel||"Todas"}   ·   CPM ${mCPM} meses   ·   ${rows.length} catálogos`],
+    [`Excedente = existencia mayor a 3 meses de consumo (3 × CPM). Excedente (pzas) = existencia − 3 × CPM. Sin consumo: todo se considera excedente.`],
+    [],
+    enc,
+    ...rows.map(r=>[r.cat,r.desc||"",r.um||"",r.area,r.ng==="SIN SUSTITUTO"?"":r.ng,
+      Math.round(r.consumo*100)/100, Math.round(r.cpm*100)/100, r.exAux,
+      r.cpm>0?Math.round(r.exAux/r.cpm*10)/10:"S/C", Math.round(r.exceso*10)/10, r.exD||0])
+  ];
+  const n0=5+1; // primera fila de datos (1-based): encabezado en fila 5
+  aoa.push([],["","","","","","","","","Total excedente (pzas)",{t:"n",f:`SUM(J${n0}:J${n0+rows.length-1})`,v:Math.round(totExceso*10)/10}]);
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"]=[{wch:12},{wch:46},{wch:7},{wch:16},{wch:22},{wch:11},{wch:10},{wch:12},{wch:12},{wch:14},{wch:12}];
+  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:10}},{s:{r:1,c:0},e:{r:1,c:10}},{s:{r:2,c:0},e:{r:2,c:10}}];
+  ws["!autofilter"]={ref:`A5:K${5+rows.length}`};
+  ws["!freeze"]={xSplit:0,ySplit:5};
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Excedentes");
+  XLSX.writeFile(wb,`Excedentes_${alm}${_orAreaSel?"_"+_orLetrasArea([_orAreaSel]):""}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 const fmt1=n=>n==null?"S/C":(Math.round(n*10)/10).toLocaleString("es-MX");
@@ -1073,8 +1123,17 @@ function pintarOR(){
     <th class="r" data-c="calcSurtir">Cálc. surtir</th>
     <th class="r or-thx" data-c="xsurtir">X Surtir</th>
     <th>Exced.</th><th>Observaciones</th>
-  </tr></thead><tbody class="${_orAnim?"fade":""}">${
-  rows.length? rows.map(r=>{
+  </tr></thead><tbody class="${_orAnim?"fade":""}">${ rows.length ? "" : `<tr><td colspan="14" class="empty">Sin catálogos con estos filtros.</td></tr>` }</tbody>`;
+  _orFilasVista=rows; _orPintadas=0;
+  _orPintarTramo();
+  _orEnlazarTabla();
+}
+
+// ── Render por tramos: con ~5,600 catálogos el DOM completo (≈100 mil nodos) congelaba la pantalla.
+//    Se pintan 120 filas y el resto se agrega al bajar (o con el botón "Mostrar más").
+const _OR_TRAMO=120;
+let _orFilasVista=[], _orPintadas=0, _orObs=null;
+function _orRowHtml(r){
     const nec=r.calcSurtir>0.5;
     const esSinSust=r.ng==="SIN SUSTITUTO";
     const rowBgColor=nec?"#fdf1f1":(r.excedente?"var(--low-bg)":"#fff");
@@ -1100,43 +1159,56 @@ function pintarOR(){
       <td style="text-align:center">${r.excedente?"":""}</td>
       <td><input type="text" class="or-obs" data-cat="${r.cat}" value="${r.obs.replace(/"/g,"&quot;")}" placeholder="…"></td>
     </tr>`;
-  }).join("") : `<tr><td colspan="14" class="empty">Sin catálogos con estos filtros.</td></tr>`}</tbody>`;
-
-  // Orden por cabecera
-  $("#orTable").querySelectorAll("th[data-c]").forEach(th=>th.onclick=()=>{
+  }
+function _orPintarTramo(todo){
+  const tb=$("#orTable tbody"); if(!tb) return;
+  const rows=_orFilasVista; if(!rows.length) return;
+  tb.querySelector("tr.or-more")?.remove();
+  if(_orObs){ _orObs.disconnect(); _orObs=null; }
+  const hasta=todo?rows.length:Math.min(rows.length,_orPintadas+_OR_TRAMO);
+  let h=""; for(let i=_orPintadas;i<hasta;i++) h+=_orRowHtml(rows[i]);
+  _orPintadas=hasta;
+  if(_orPintadas<rows.length){
+    h+=`<tr class="or-more"><td colspan="14"><span>Mostrando ${nfmt(_orPintadas)} de ${nfmt(rows.length)} catálogos</span> <button type="button" class="or-btn" data-more="1">Mostrar más</button> <button type="button" class="or-btn" data-more="all">Mostrar todos</button></td></tr>`;
+  }
+  tb.insertAdjacentHTML("beforeend",h);
+  const mas=tb.querySelector("tr.or-more");
+  if(mas && "IntersectionObserver" in window){
+    _orObs=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) _orPintarTramo(); },{rootMargin:"500px 0px"});
+    _orObs.observe(mas);
+  }
+}
+// Una sola vez por tabla: eventos delegados (antes eran ~11 mil listeners por repintado).
+function _orEnlazarTabla(){
+  const t=$("#orTable"); if(!t||t._orEnl) return; t._orEnl=true;
+  t.addEventListener("click",e=>{
+    const m=e.target.closest("[data-more]"); if(m){ _orPintarTramo(m.dataset.more==="all"); return; }
+    const th=e.target.closest("th[data-c]"); if(!th) return;
     const c=th.dataset.c;
     orSort={col:c, dir:orSort.col===c?-orSort.dir:(["cat","desc","area","ng"].includes(c)?1:-1)};
     pintarOR();
   });
-
-  // Guardar cambios en X Surtir y recalcular banda NG
-  $("#orTable").querySelectorAll(".or-xs").forEach(inp=>{
-    // Punto 3: selectAll al enfocar
-    inp.addEventListener("focus",()=>inp.select());
-    // Guardar y repintar banda NG al cambiar
-    inp.addEventListener("change",()=>{
-      (_orManual[orAlm+"|"+inp.dataset.cat]||={xs:0,obs:""}).xs=+inp.value||0;
-      _orGuardar();
-      _repintarBandaNG();
-    });
-    // Punto 3: navegar con ↑ ↓ entre celdas X surtir
-    inp.addEventListener("keydown",e=>{
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){
-        e.preventDefault();
-        const all=[...$("#orTable").querySelectorAll(".or-xs")];
-        const i=all.indexOf(inp);
-        const next=all[e.key==="ArrowDown"?i+1:i-1];
-        if(next){ next.focus(); next.select(); }
-      }
-    });
+  t.addEventListener("focusin",e=>{ if(e.target.matches(".or-xs,.or-obs")) e.target.select(); });
+  t.addEventListener("change",e=>{
+    const inp=e.target; if(!inp.matches(".or-xs")) return;
+    (_orManual[orAlm+"|"+inp.dataset.cat]||={xs:0,obs:""}).xs=+inp.value||0;
+    _orGuardar();
+    _repintarBandaNG();
   });
-
-  // Punto 3: selectAll en obs al enfocar
-  $("#orTable").querySelectorAll(".or-obs").forEach(inp=>{
-    inp.addEventListener("focus",()=>inp.select());
-    inp.addEventListener("input",()=>{ (_orManual[orAlm+"|"+inp.dataset.cat]||={xs:0,obs:""}).obs=inp.value; _orGuardar(); });
+  t.addEventListener("input",e=>{
+    const inp=e.target; if(!inp.matches(".or-obs")) return;
+    (_orManual[orAlm+"|"+inp.dataset.cat]||={xs:0,obs:""}).obs=inp.value; _orGuardar();
   });
-
+  t.addEventListener("keydown",e=>{
+    const inp=e.target; if(!inp.matches(".or-xs")) return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();
+      let all=[...t.querySelectorAll(".or-xs")]; let i=all.indexOf(inp);
+      if(e.key==="ArrowDown" && i===all.length-1 && _orPintadas<_orFilasVista.length){ _orPintarTramo(); all=[...t.querySelectorAll(".or-xs")]; }
+      const next=all[e.key==="ArrowDown"?i+1:i-1];
+      if(next){ next.focus(); next.select(); }
+    }
+  });
 }
 
 function _htmlBandaNG(sumNG, open=true){
