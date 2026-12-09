@@ -211,6 +211,16 @@ function abrir(){
   $c("#cmCerrar").onclick=cerrar;
   $c("#cmFile").onchange=e=>{ const f=e.target.files[0]; if(f) leerArchivo(f); };
 }
+function tokenHtml(){
+  const api=window.NGC_API, ok=api&&api.conectado();
+  return `<span style="font-size:12px;${ok?"color:#1b7a3a":"color:#a12626"}">${ok?"● Token conectado":"● Sin token"}</span>
+    <button class="cm-b o" id="cmTok" style="padding:4px 9px;font-size:12px">${ok?"Cambiar token":"Conectar token"}</button>`;
+}
+function ligarToken(alConectar){
+  const b=$c("#cmTok"); if(!b) return;
+  b.onclick=()=>{ if(typeof ngcConectar==="function") ngcConectar(alConectar); else alert("Falta ngcorr.js actualizado."); };
+}
+function repintarToken(){ const e=$c("#cmTokBox"); if(e){ e.innerHTML=tokenHtml(); ligarToken(); } }
 const tick=()=>new Promise(r=>setTimeout(r,30));
 async function leerArchivo(f){
   const est=$c("#cmEst"), cfg=$c("#cmCfg"); cfg.innerHTML="";
@@ -267,17 +277,21 @@ function calcular(){
    ${filas.slice(0,12).map(r=>`<tr><td>${esc(r[0])}</td><td class="r">${nf(r[1])}</td><td class="r">${nf(r[2])}</td></tr>`).join("")}
    </tbody></table>${filas.length>12?`<p style="color:var(--muted,#5b6b82)">… y ${filas.length-12} almacenes más.</p>`:""}
    <div class="cm-row" style="justify-content:flex-end">
+     <span id="cmTokBox" style="margin-right:auto;display:flex;gap:8px;align-items:center">${tokenHtml()}</span>
      <button class="cm-b o" id="cmDesc">Descargar JSON</button>
      <button class="cm-b o" id="cmApl">Usar solo en este equipo</button>
      <button class="cm-b" id="cmGuar">Guardar en el repo</button></div><div id="cmMsg"></div>`;
   $c("#cmDesc").onclick=()=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(_doc)],{type:"application/json"})); a.download=ARCHIVO; a.click(); };
   $c("#cmApl").onclick=()=>{ aplicar(_doc); $c("#cmMsg").innerHTML=`<div class="cm-ok">Aplicado en este equipo (se pierde al recargar si no se guarda en el repo).</div>`; };
-  $c("#cmGuar").onclick=async()=>{
+  ligarToken(()=>{ repintarToken(); });
+  const guardar=async()=>{
     const bt=$c("#cmGuar"), msg=$c("#cmMsg"); bt.disabled=true; msg.innerHTML="";
+    if(!(window.NGC_API&&window.NGC_API.conectado())){ msg.innerHTML=`<div class="cm-def">Para guardar en el repo conecta primero el token; al verificarlo se guardará automáticamente.</div>`; bt.disabled=false; if(typeof ngcConectar==="function") ngcConectar(()=>{ repintarToken(); guardar(); }); return; }
     try{ await guardarRepo(_doc); aplicar(_doc); msg.innerHTML=`<div class="cm-ok">Guardado en el repo y aplicado. Los demás equipos lo verán al recargar (puede tardar ~1 min por el caché de GitHub Pages).</div>`; }
     catch(e){ msg.innerHTML=`<div class="cm-err">${esc(e.message||e)}</div>`; }
     bt.disabled=false;
   };
+  $c("#cmGuar").onclick=guardar;
 }
 
 window.abrirConsumos=abrir;

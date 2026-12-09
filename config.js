@@ -5,6 +5,14 @@
 // ═══════════════════════════════════════════════════════════════════════════
 /* ============ CONFIGURACIÓN / ADMIN ============ */
 let _adminTotal=null, _adminConsumos=null;
+function _cfgPintarToken(){
+  const e=document.getElementById("cfgTokEstado"), b=document.getElementById("cfgTokBtn"); if(!e||!b){ return; }
+  const ok=!!(window.NGC_API&&window.NGC_API.conectado());
+  e.innerHTML=ok?'<span style="color:#1b7a3a">● Token conectado</span>':'<span style="color:#a12626">● Sin token (necesario para guardar en el repo)</span>';
+  b.textContent=ok?"Cambiar token":"Conectar token";
+  b.onclick=()=>{ if(typeof ngcConectar==="function") ngcConectar(_cfgPintarToken); };
+}
+window.addEventListener("ngc-token",()=>_cfgPintarToken());
 function modConfig(){
   const m=DB.meta;
   const consActuales=DB.consumos?Object.keys(DB.consumos):[];
@@ -37,7 +45,11 @@ function modConfig(){
       <div class="panel"><div class="panel-head"><h2>📊 Consumos mensuales</h2><span class="pill">Para OR</span></div>
         <div style="padding:16px;display:grid;gap:12px">
           <p style="margin:0;color:var(--muted);font-size:13px" id="cfgConsEstado">${(window.consumosMensuales&&consumosMensuales.doc)?`Cargado: <b>${consumosMensuales.periodoTxt()}</b> · ${consumosMensuales.almacenes().length} almacenes.`:"Aún no hay consumos mensuales cargados."} Sube el Excel de consumo (una hoja por año) y el sistema calcula el promedio mensual por material y almacén.</p>
-          <div><button class="btn" onclick="abrirConsumos()">Actualizar consumos</button></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn" onclick="abrirConsumos()">Actualizar consumos</button>
+            <span id="cfgTokEstado" style="font-size:12.5px"></span>
+            <button class="btn" id="cfgTokBtn" style="font-size:12px;padding:4px 10px"></button>
+          </div>
         </div>
       </div>
       </div>
@@ -133,6 +145,7 @@ function modConfig(){
       setTimeout(()=>{ const ok=$("#cfgMatOk"); if(ok) ok.textContent=""; }, 4000);
     };
   };
+  _cfgPintarToken();
   $("#cfgMatBuscarBtn").onclick=cfgMatBuscar;
   $("#cfgMatBuscar").addEventListener("keydown", e=>{ if(e.key==="Enter") cfgMatBuscar(); });
 

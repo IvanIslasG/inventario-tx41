@@ -185,7 +185,7 @@ const GH = {
 // Para una futura base de datos: NGC_STORES.db = { leer(){…}, cambiar(cambios,msg){…}, listo(){…} }
 const NGC_STORES = { github: GH };
 window.NGC_STORES = NGC_STORES;
-window.NGC_API = { obtenerToken, repoInfo, b64enc, utf8enc };
+window.NGC_API = { obtenerToken, repoInfo, b64enc, utf8enc, conectado:()=>hayTokenGuardado()||!!tokenSesion, cifrado:()=>tokenCifrado() };
 const store=()=>NGC_STORES[NGC_STORE_ACTIVO];
 
 /* ---------- refresco de pantalla ---------- */
@@ -268,7 +268,7 @@ function estilos(){
   .ngc-lapiz{border:none;background:none;cursor:pointer;color:#1a3a6a;font-size:13px;padding:0 4px;margin-left:4px;opacity:.55}
   .ngc-lapiz:hover{opacity:1}
   .ngc-corr{color:#b45309;font-size:11px;margin-left:2px;cursor:help}
-  .ngc-ov{position:fixed;inset:0;background:rgba(15,27,45,.5);display:flex;align-items:center;justify-content:center;z-index:400;padding:16px}
+  .ngc-ov{position:fixed;inset:0;background:rgba(15,27,45,.5);display:flex;align-items:center;justify-content:center;z-index:9500;padding:16px}
   .ngc-box{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.3);font-size:13.5px}
   .ngc-box h3{margin:0;padding:14px 18px;border-bottom:1px solid #dde3ee;font-size:15px}
   .ngc-b{padding:14px 18px;display:grid;gap:10px}
@@ -279,7 +279,7 @@ function estilos(){
   .ngc-ok{color:#166534}.ngc-err{color:#b91c1c}
   .ngc-tb{width:100%;border-collapse:collapse;font-size:12.5px}
   .ngc-tb th,.ngc-tb td{border-bottom:1px solid #e6ebf3;padding:5px 6px;text-align:left;vertical-align:top}
-  .ngc-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#12263f;color:#fff;padding:10px 16px;border-radius:10px;z-index:500;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  .ngc-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#12263f;color:#fff;padding:10px 16px;border-radius:10px;z-index:9600;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
   .ngc-toast.err{background:#9b1c1c}.ngc-toast.ok{background:#166534}
   `;
   document.head.appendChild(s);
@@ -407,8 +407,9 @@ async function ngcNombre(){
 function ngcDesconectar(){
   if(!confirm("¿Quitar el token de este equipo?")) return;
   lsDel(K.tok); tokenSesion=null; pintarPanelSiAbierto();
+  try{ window.dispatchEvent(new CustomEvent("ngc-token",{detail:{conectado:false}})); }catch(e){}
 }
-function ngcConectar(){
+function ngcConectar(alConectar){
   const ri=repoInfo();
   const ov=overlay(`<h3>Conectar con GitHub</h3>
    <div class="ngc-b">
@@ -431,6 +432,8 @@ function ngcConectar(){
       const r=await GH.verificar(t);
       await guardarToken(t,pin);
       ov.remove(); aviso("Conectado a "+r,"ok");
+      try{ window.dispatchEvent(new CustomEvent("ngc-token",{detail:{conectado:true}})); }catch(e){}
+      if(typeof alConectar==="function"){ try{ alConectar(); }catch(e){ console.warn(e); } }
       if(!lsGet(K.user,"")) await pedirUsuarioSiFalta();
       pintarPanelSiAbierto();
       if(Object.keys(cola).length) sincronizar();
