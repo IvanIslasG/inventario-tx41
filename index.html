@@ -548,7 +548,7 @@
 
   /* ===== Legibilidad sobre el fondo: cada módulo vive en un panel casi sólido; el fondo queda en los márgenes ===== */
   #moduleView{background:rgba(255,255,255,.93);border:1px solid rgba(10,78,163,.10);border-radius:14px;
-        padding:14px 16px 22px;box-shadow:0 6px 28px rgba(10,50,110,.08);min-height:calc(100vh - 150px)}
+        padding:14px 16px 22px;box-shadow:0 6px 28px rgba(10,50,110,.08)}
   main.fullwidth #moduleView{padding:12px 14px 20px}
   .muted,.hint,small{color:#506074}
   @media (max-width:700px){#moduleView{padding:10px 10px 18px;border-radius:10px}}
@@ -607,6 +607,34 @@
   .gu button[style*="background:var(--primary)"]{box-shadow:0 1px 2px rgba(5,30,70,.25)}
   .gu button[style*="padding:14px"]{padding:11px 16px !important;font-size:14px !important}
   .gu label{letter-spacing:.5px}
+
+  /* ===== Panel de Análisis: se ajusta al contenido (el menú de 5 tarjetas no necesita ancho completo) ===== */
+  main.fullwidth #moduleView:has(.an-hub){max-width:1160px;margin-left:auto;margin-right:auto}
+
+  /* ===== Ventanas emergentes unificadas (OR, Guías, etc.) ===== */
+  .modal{background:rgba(9,28,58,.52);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+  .modal-box{border-radius:12px;border:1px solid rgba(10,78,163,.16);box-shadow:0 20px 55px rgba(5,20,50,.35);max-height:calc(100vh - 40px);overflow:auto}
+  .modal-box>h3{display:flex;align-items:center;gap:8px;margin:0 !important;padding:13px 18px;background:#f3f7fc;border-bottom:1px solid var(--line);
+        font-size:14.5px;font-weight:650;color:var(--ink);position:sticky;top:0;z-index:2}
+  .modal-box[style*="padding:24px"]{padding:0 !important}
+  .modal-box:not([style*="padding:0"])>*:not(h3):not(.modal-body):not(.modal-foot){margin-left:18px !important;margin-right:18px !important}
+  .modal-box:not([style*="padding:0"])>h3+*{margin-top:14px !important}
+  .modal-box:not([style*="padding:0"])>*:last-child:not(.modal-foot){margin-bottom:16px}
+  .modal-box:not([style*="padding:0"])>[style*="width:100%"]{width:calc(100% - 36px) !important;box-sizing:border-box}
+  .modal-box[style*="padding:0"]>div:first-child{background:#f3f7fc}
+  .modal-box .modal-foot{background:#f3f7fc}
+  .modal-box input:not([type=checkbox]):not([type=radio]):not([type=file]),.modal-box select,.modal-box textarea,.modal-box [contenteditable]{
+        border:1px solid #c9d4e2 !important;border-radius:8px !important;background-color:#fff}
+  .modal-box input:focus,.modal-box select:focus,.modal-box textarea:focus,.modal-box [contenteditable]:focus{outline:none;border-color:var(--primary) !important;box-shadow:0 0 0 3px rgba(10,78,163,.15)}
+  .modal-box .btn,.modal-box .btn-prim,.modal-box button[style*="background:white"],.modal-box button[style*="background:var(--primary)"]{
+        border-radius:8px !important;font-weight:600;font-size:12.5px}
+  .modal-box .btn{border:1px solid #c9d4e2;background:#fff;color:var(--primary);padding:8px 14px;cursor:pointer}
+  .modal-box .btn:hover{background:#f1f6fd;border-color:#9db8dc}
+  .modal-box .btn-prim{padding:8px 16px;box-shadow:0 1px 2px rgba(5,30,70,.25)}
+  .modal-box button[style*="border:1.5px solid"],.modal-box div[style*="border:1.5px solid"]{border-width:1px !important}
+  .modal-box [style*="border-radius:12px"]:not(.modal-box){border-radius:9px !important}
+  .or-modal{border:1px solid rgba(10,78,163,.16);box-shadow:0 20px 55px rgba(5,20,50,.35)}
+  .or-modal-bk{background:rgba(9,28,58,.52);backdrop-filter:blur(2px)}
 </style>
 </head>
 <body>
