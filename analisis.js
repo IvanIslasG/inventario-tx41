@@ -16,6 +16,128 @@ const AN_NOMBRES={
   A09Q:'Oaxaca II',           A09R:'Huajuapan',     A09T:'Cholula',
   A09U:'Amalucan',
 };
+
+/* ================= Estilos del módulo Análisis (prefijo an-) ================= */
+const AN_ICON={
+  cat:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  alm:'<svg viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12M3 21h18M9 21v-6h6v6"/></svg>',
+  critico:'<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01"/></svg>',
+  buscar:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  sustitutos:'<svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4-1-6z"/></svg>',
+  dl:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg>'
+};
+const AN_CSS = `
+.an{--an-ink:var(--ink,#0f1b2d);--an-mut:var(--muted,#5b6b80);--an-pri:var(--primary,#0a4ea3);--an-tint:#eaf1fb;--an-hover:#f1f5fa;--an-line:#e6ebf1;--low-bg:#fff6e6;
+    color:var(--an-ink);animation:anIn .26s ease-out both}
+.an *{box-sizing:border-box}
+@keyframes anIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes anFade{from{opacity:0}to{opacity:1}}
+.an-wrap{max-width:1100px;margin:0 auto}
+.an-head{margin:0 0 16px}
+.an-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--an-pri);margin-bottom:6px}
+.an-head h1{margin:0 0 3px;font-size:21px;font-weight:650;letter-spacing:-.3px}
+.an-head p{margin:0;color:var(--an-mut);font-size:13px}
+/* hub */
+.an-hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:0}
+.an-hub-card{position:relative;display:grid;grid-template-columns:40px 1fr;column-gap:13px;align-items:center;padding:14px 15px;border-radius:11px;background:#fff;cursor:pointer;
+    box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);transition:box-shadow .15s,background .15s,transform .15s;animation:anIn .3s ease-out both}
+.an-hub-card:hover{background:var(--an-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.an-hub-card:active{transform:scale(.995)}
+.an-hub-card:focus-visible{outline:2px solid var(--an-pri);outline-offset:2px}
+.an-hub-card .ic{width:40px;height:40px;border-radius:9px;background:var(--an-tint);color:var(--an-pri);display:grid;place-items:center;transition:background .15s,color .15s}
+.an-hub-card:hover .ic{background:var(--an-pri);color:#fff}
+.an-hub-card .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.an-hub-card h3{margin:0 0 2px;font-size:14.5px;font-weight:600}
+.an-hub-card p{margin:0;font-size:12.3px;color:var(--an-mut);line-height:1.4}
+.an-hub-card .dis{position:absolute;top:10px;right:11px;font-size:10.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#fff3d6;color:#8a5a00}
+.an-note{margin-top:16px;padding:11px 14px;border-radius:10px;background:#fff;font-size:12.5px;color:var(--an-mut);box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06)}
+.an-note b{color:var(--an-ink);font-weight:600}
+/* barra superior */
+.an-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+.an-crumb{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--an-mut);flex-wrap:wrap}
+.an-crumb button{border:0;background:none;color:var(--an-mut);padding:4px 8px;border-radius:6px;font:inherit;font-weight:500;cursor:pointer;transition:background .15s,color .15s}
+.an-crumb button:hover{background:var(--an-tint);color:var(--an-pri)}
+.an-crumb b{color:var(--an-ink);font-weight:650;font-size:15px;padding:0 3px}
+.an-crumb .sep{opacity:.5}
+.an-params{margin-left:auto;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.an-f{display:flex;flex-direction:column;gap:3px}
+.an-f>span{font-size:10.5px;font-weight:600;color:var(--an-mut);text-transform:uppercase;letter-spacing:.4px}
+.an-f input{width:68px;height:32px;text-align:center}
+.an-hint{font-size:11.8px;color:var(--an-mut);margin:0 0 12px;min-height:16px}
+.an-hint.warn{color:#a12626}
+/* controles */
+.an .controls{gap:8px;margin:0 0 10px;align-items:center}
+.an input[type=search],.an input[type=text],.an input[type=number],.an .an-cat-input{height:34px;padding:0 11px;border:1px solid var(--an-line);border-radius:9px;background:#fff;font:inherit;font-size:13px;color:inherit;transition:border-color .15s,box-shadow .15s}
+.an input[type=search]:focus,.an input[type=text]:focus,.an input[type=number]:focus,.an .an-cat-input:focus{outline:0;border-color:var(--an-pri);box-shadow:0 0 0 3px rgba(10,78,163,.12)}
+.an .an-cat-input{width:100%;border-width:1px}
+.an .an-cat-sugs{border:0;border-radius:10px;box-shadow:0 0 0 1px rgba(15,27,45,.08),0 10px 26px rgba(15,27,45,.14);margin-top:4px;padding:4px;max-height:260px;animation:anFade .12s ease-out}
+.an .an-cat-sug{padding:7px 10px;border:0;border-radius:7px;font-size:12.5px}
+.an .an-cat-sug:hover{background:var(--an-tint)}
+.an .chk{font-size:12.5px;font-weight:500;color:var(--an-mut);padding:5px 10px;border-radius:99px;background:#fff;box-shadow:0 0 0 1px var(--an-line);transition:background .15s,box-shadow .15s,color .15s}
+.an .chk:hover{background:var(--an-hover)}
+.an .chk:has(input:checked){background:var(--an-tint);color:var(--an-pri);box-shadow:0 0 0 1px rgba(10,78,163,.3)}
+.an .btn{height:32px;padding:0 12px;border:0;border-radius:8px;background:#fff;color:var(--an-ink);font:inherit;font-weight:600;font-size:12.5px;box-shadow:0 0 0 1px rgba(15,27,45,.1);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.an .btn:hover{background:var(--an-tint);color:var(--an-pri);box-shadow:0 0 0 1px rgba(10,78,163,.3)}
+.an .linkish{border:0;background:none;color:var(--an-pri);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:4px 6px;border-radius:6px}
+.an .linkish:hover{background:var(--an-tint)}
+.an .an-desc{font-size:13px;color:var(--an-mut);padding:2px 2px 8px;min-height:22px}
+.an .an-desc.ok{color:var(--an-ink);font-weight:600}
+/* paneles y tablas */
+.an .panel{border:0;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);overflow:hidden;animation:anFade .22s ease-out both}
+.an .panel-head{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--an-line);background:#fff}
+.an .panel-head h2{margin:0;font-size:13.5px;font-weight:650;letter-spacing:-.1px}
+.an .pill{margin-left:auto;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--an-tint);color:var(--an-pri)}
+.an .scroll{max-height:calc(100vh - 290px);min-height:120px;overflow:auto}
+.an table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.6px}
+.an th{position:sticky;top:0;z-index:2;background:#f6f8fb;color:var(--an-mut);font-size:10.8px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;text-align:left;padding:8px 8px;border-bottom:1px solid var(--an-line);white-space:nowrap;cursor:pointer;user-select:none}
+.an th:hover{color:var(--an-pri)}
+.an th.r,.an td.r{text-align:right}
+.an td{padding:6px 8px;border-bottom:1px solid #f0f3f7;vertical-align:middle}
+.an tbody tr{transition:background .12s}
+.an tbody tr:hover{background:var(--an-hover)}
+.an tbody tr:last-child td{border-bottom:0}
+.an .an-d{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.3px}
+.an .scroll .scroll{max-height:none;min-height:0;overflow:visible}
+.an td.num,.an .num{font-variant-numeric:tabular-nums}
+.an .empty{padding:30px;text-align:center;color:var(--an-mut)}
+.an .an-alm-code{font-weight:700;color:var(--an-ink);font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+.an .an-alm-name{font-size:11.5px;color:var(--an-mut);display:inline;margin-left:8px}
+.an .an-alm-code{display:inline}
+.an .btn{display:inline-flex;align-items:center;gap:5px}
+.an .linkish{text-decoration:none}
+.an .an-badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:10.8px;font-weight:600;white-space:nowrap}
+.an .an-badge.v{background:#e5f4ec;color:#166a3d}
+.an .an-badge.a{background:#fff3d6;color:#8a5a00}
+.an .an-badge.r{background:#fdecea;color:#a12626}
+.an .an-badge.g{background:#eef1f5;color:var(--an-mut)}
+.an .an-fijar,.an .an-fijar-alm,.an .an-fijar-crit,.an .an-fijar-sust{width:28px;height:26px;padding:0;display:inline-grid;place-items:center;border-radius:7px;color:var(--an-mut)}
+.an .an-fijar.on,.an .an-pinon{background:var(--an-pri)!important;color:#fff!important}
+/* fijadas */
+.an .fijadas-bar{background:var(--an-tint);border:0;border-radius:10px;padding:9px 12px;margin:0 0 10px;box-shadow:0 0 0 1px rgba(10,78,163,.16)}
+.an .fijadas-bar h4{margin:0 0 6px;font-size:12.5px;font-weight:650;color:var(--an-pri)}
+.an .fijada-chip{background:#fff;border:0;border-radius:99px;padding:2px 10px;box-shadow:0 0 0 1px rgba(10,78,163,.2);font-size:11.8px}
+/* selector de almacén (críticos) */
+.an-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
+.an .an-alm-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:11px 13px;border-radius:10px;background:#fff;cursor:pointer;
+    box-shadow:0 1px 2px rgba(15,27,45,.05),0 0 0 1px rgba(15,27,45,.06);transition:box-shadow .15s,background .15s;animation:anIn .28s ease-out both}
+.an .an-alm-card:hover{background:var(--an-hover);box-shadow:0 0 0 1px rgba(10,78,163,.32),0 2px 6px rgba(10,78,163,.08)}
+.an .an-alm-card .code{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px}
+.an .an-alm-card .name{font-size:12px;color:var(--an-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an .an-alm-card.principal{background:var(--an-pri);box-shadow:0 2px 8px rgba(10,78,163,.28)}
+.an .an-alm-card.principal:hover{background:#0b5fc4}
+.an .an-alm-card.principal .code,.an .an-alm-card.principal .name{color:#fff}
+.an .an-alm-card.principal .name{opacity:.85}
+.an .an-alm-card .tag{position:absolute;top:9px;right:10px;font-size:10px;font-weight:600;background:rgba(255,255,255,.2);color:#fff;padding:1px 8px;border-radius:99px}
+@media (max-width:700px){.an-params{margin-left:0;width:100%}.an .scroll{max-height:none}.an-hub{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.an,.an *{animation:none!important;transition:none!important}}
+`;
+function anEstilos(){
+  let st=document.getElementById("anStyle");
+  if(!st){ st=document.createElement("style"); st.id="anStyle"; document.head.appendChild(st); }
+  if(st.textContent!==AN_CSS) st.textContent=AN_CSS;
+}
+
 function anNombre(alm){ return AN_NOMBRES[alm]||(DB.directorio?.almacenes?.[alm]?.desc)||alm; }
 
 let anTab_="hub", anSortCatCol="dist", anSortCatDir=-1, anSortAlmCol="dist", anSortAlmDir=-1;
@@ -39,65 +161,57 @@ function modAnalisis(){
   const almsConsCombos=almsCons.map(a=>`<option value="${a}">${a} · ${anNombre(a)}</option>`).join("");
   const tieneConsumos=almsCons.length>0;
 
-  // ---- HUB: menú animado con las 3 vistas ----
+  anEstilos();
+  const mesesDisp=anMesesDisp();
+  const estadoCons = mesesDisp
+    ? `Consumos: <b>${consumosMensuales.periodoTxt()}</b> · promedio de los últimos <b>${anVentana()}</b> meses`
+    : (tieneConsumos?`Consumos: archivos por almacén (CPM de 6 meses; 12 en D041)`:`Aún no hay consumos cargados (Configuración → Consumos mensuales)`);
+
+  // ---- HUB: menú con las vistas ----
   if(anTab_==="hub"){
-    $("#moduleView").innerHTML=`
-    <style>
-      @keyframes anCardIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-      .an-hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;padding:10px 2px 4px}
-      .an-hub-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px 22px;
-        cursor:pointer;box-shadow:var(--shadow);animation:anCardIn .38s ease both;transition:transform .15s,box-shadow .15s}
-      .an-hub-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(15,27,45,.14)}
-      .an-hub-card .ico{font-size:34px;margin-bottom:10px;line-height:1}
-      .an-hub-card h3{margin:0 0 6px;font-size:16.5px}
-      .an-hub-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
-    </style>
-    <div class="an-hub">
-      <div class="an-hub-card" data-v="cat" style="animation-delay:.02s">
-        <div class="ico">📊</div><h3>Distribución por catálogo</h3>
-        <p>Ver la distribución de un material entre todos los almacenes.</p>
-      </div>
-      <div class="an-hub-card" data-v="alm" style="animation-delay:.08s">
-        <div class="ico">🏭</div><h3>Distribución por almacén</h3>
-        <p>Ver qué necesita repartir D041 a un almacén específico.</p>
-      </div>
-      <div class="an-hub-card" data-v="critico" style="animation-delay:.14s">
-        <div class="ico">⚠️</div><h3>Críticos</h3>
-        <p>Materiales con menos de 1 mes de consumo propio — elige el almacén.</p>
-      </div>
-      <div class="an-hub-card" data-v="buscar" style="animation-delay:.20s">
-        <div class="ico">🔎</div><h3>Encontrar material</h3>
-        <p>Busca un catálogo y ve en qué almacenes hay existencia.</p>
-      </div>
-      <div class="an-hub-card" data-v="sustitutos" style="animation-delay:.24s">
-        <div class="ico">🔄</div><h3>Por sustitutos</h3>
-        <p>Ver cada Nombre Genérico como grupo — existencia y consumo combinados de todos sus catálogos.</p>
-      </div>
-    </div>`;
-    $("#moduleView").querySelectorAll(".an-hub-card").forEach(c=>c.onclick=()=>{
-      anTab_=c.dataset.v;
-      if(anTab_==="critico") anCriticoAlmSel=null;
-      if(anTab_==="buscar") anBuscarCatSel=null;
-      if(anTab_==="sustitutos") anSustExpandido=null;
-      modAnalisis();
+    const T=[
+      ["cat","Distribución por catálogo","Cómo se reparte un material entre todos los almacenes.",""],
+      ["alm","Distribución por almacén","Qué necesita repartir D041 a un almacén específico.",tieneConsumos?"":"Sin consumos"],
+      ["critico","Críticos","Materiales con menos de 1 mes de consumo propio; eliges el almacén.",tieneConsumos?"":"Sin consumos"],
+      ["buscar","Encontrar material","Busca un catálogo y ve en qué almacenes hay existencia.",""],
+      ["sustitutos","Por sustitutos","Cada nombre genérico como grupo: existencia y consumo combinados.",tieneConsumos?"":"Sin consumos"]];
+    $("#moduleView").innerHTML=`<div class="an"><div class="an-wrap">
+      <div class="an-head"><div class="an-eyebrow">Sistema auxiliar · TX41</div><h1>Análisis</h1>
+        <p>Existencias y demanda por catálogo, almacén y nombre genérico</p></div>
+      <div class="an-hub">${T.map((t,i)=>`
+        <div class="an-hub-card" data-v="${t[0]}" tabindex="0" role="button" style="animation-delay:${(i*.04).toFixed(2)}s">
+          <div class="ic">${AN_ICON[t[0]]}</div><div><h3>${t[1]}</h3><p>${t[2]}</p></div>${t[3]?`<span class="dis">${t[3]}</span>`:""}
+        </div>`).join("")}</div>
+      <div class="an-note">${estadoCons}</div></div></div>`;
+    $("#moduleView").querySelectorAll(".an-hub-card").forEach(c=>{
+      const go=()=>{
+        anTab_=c.dataset.v;
+        if(anTab_==="critico") anCriticoAlmSel=null;
+        if(anTab_==="buscar") anBuscarCatSel=null;
+        if(anTab_==="sustitutos") anSustExpandido=null;
+        modAnalisis();
+      };
+      c.onclick=go; c.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
     });
     return;
   }
 
 
-  const anTituloVista={cat:"📊 Distribución por catálogo",alm:"🏭 Distribución por almacén",critico:"⚠️ Críticos",buscar:"🔎 Encontrar material",sustitutos:"🔄 Por sustitutos"}[anTab_]||"";
-  $("#moduleView").innerHTML=`
-    <div class="controls">
-      <button class="btn" id="anBtnHome" title="Volver al menú">🏠 Menú</button>
-      <h3 style="margin:0;font-size:15.5px;align-self:center">${anTituloVista}</h3>
-      <label class="chk" id="anStkWrap" ${anTab_==="critico"?'style="display:none"':""}>Stock obj. <input type="number" id="anMStk" value="${mStk}" min="0.5" max="12" step="0.5" style="width:58px"></label>
-      <span style="font-size:11.5px;color:var(--muted);align-self:center;margin-left:auto">CPM: 6 meses (12 para D041) — automático</span>
+  const anTituloVista={cat:"Distribución por catálogo",alm:"Distribución por almacén",critico:"Críticos",buscar:"Encontrar material",sustitutos:"Por sustitutos"}[anTab_]||"";
+  $("#moduleView").innerHTML=`<div class="an"><div class="an-wrap">
+    <div class="an-top">
+      <div class="an-crumb"><button id="anBtnHome" title="Volver al menú de Análisis">‹ Análisis</button><span class="sep">/</span><b>${anTituloVista}</b></div>
+      <div class="an-params">
+        <label class="an-f" id="anStkWrap" ${anTab_==="critico"?'style="display:none"':""}><span>Stock obj.</span><input type="number" id="anMStk" value="${mStk}" min="0.5" max="12" step="0.5"></label>
+        <label class="an-f" id="anCpmWrap" ${mesesDisp?"":'style="display:none"'}><span>CPM (meses)</span><input type="number" id="anMCPM" value="${anVentana()}" min="1" max="${mesesDisp||24}" step="1"></label>
+      </div>
     </div>
+    <div class="an-hint" id="anHint"></div>
     <!-- Panel de filas fijadas -->
     <div class="fijadas-bar" id="an-fijadas-bar">
-      <h4>📌 Tabla personalizada
+      <h4>${AN_ICON.pin} Tabla personalizada
         <button class="linkish" id="an-toggle-expand" style="margin-left:8px"></button>
-        <button class="btn" id="an-exp-custom" style="margin-left:auto">⬇ Exportar tabla</button>
+        <button class="btn" id="an-exp-custom" style="margin-left:auto">${AN_ICON.dl} Exportar tabla</button>
         <button class="linkish" id="an-clear-custom" style="color:#c0392b">Limpiar todo</button>
       </h4>
       <div class="fijadas-chips" id="an-fijadas-chips"></div>
@@ -105,7 +219,7 @@ function modAnalisis(){
     </div>
     <!-- Panel POR CATÁLOGO -->
     <div id="an-panel-cat" ${anTab_!=="cat"?"hidden":""}>
-      <div class="controls" style="margin-top:4px">
+      <div class="controls">
         <div class="an-cat-wrap" style="flex:1;min-width:200px">
           <input id="an-cat-input" class="an-cat-input" placeholder="Buscar catálogo por número o descripción…" autocomplete="off">
           <div id="an-cat-sugs" class="an-cat-sugs"></div>
@@ -113,7 +227,7 @@ function modAnalisis(){
         <input type="search" id="an-cat-filtro" placeholder="Filtrar almacén…">
         <label class="chk"><input type="checkbox" id="an-cat-solo"> Solo con demanda</label>
         <label class="chk"><input type="checkbox" id="an-cat-rec"> Almacenes recurrentes</label>
-        <button class="btn" id="an-btn-exp-cat" style="display:none">⬇ Exportar</button>
+        <button class="btn" id="an-btn-exp-cat" style="display:none">${AN_ICON.dl} Exportar</button>
       </div>
       <div id="an-cat-desc" class="an-desc" style="font-size:13px;color:var(--muted);padding:4px 2px"></div>
       <div class="panel"><div class="panel-head"><h2 id="an-cat-title">Distribución por almacén</h2><span class="pill" id="an-cat-count"></span></div>
@@ -123,7 +237,7 @@ function modAnalisis(){
     <div id="an-panel-alm" ${anTab_!=="alm"?"hidden":""}>
       ${!tieneConsumos?`<div class="panel"><div style="padding:16px;color:var(--muted)">
           Carga archivos de consumo en Configuración para ver el análisis por almacén.</div></div>`:`
-      <div class="controls" style="margin-top:4px">
+      <div class="controls">
         <div class="an-cat-wrap" style="min-width:200px">
           <input id="an-alm-input" class="an-cat-input" placeholder="Buscar almacén…" autocomplete="off">
           <div id="an-alm-sugs" class="an-cat-sugs"></div>
@@ -131,7 +245,7 @@ function modAnalisis(){
         </div>
         <input type="search" id="an-alm-buscar" placeholder="Buscar catálogo o descripción…">
         <label class="chk"><input type="checkbox" id="an-solo-pos" checked> Solo con demanda</label>
-        <button class="btn" id="an-btn-exp-alm" style="display:none">⬇ Exportar</button>
+        <button class="btn" id="an-btn-exp-alm" style="display:none">${AN_ICON.dl} Exportar</button>
       </div>
       <div class="panel"><div class="panel-head"><h2 id="an-alm-title">Selecciona un almacén</h2><span class="pill" id="an-alm-count"></span></div>
         <div class="scroll" id="an-tabla-alm"><div class="empty" style="padding:24px">Selecciona un almacén con consumos (★) para ver el análisis.</div></div></div>`}
@@ -141,29 +255,29 @@ function modAnalisis(){
       ${!tieneConsumos?`<div class="panel"><div style="padding:16px;color:var(--muted)">
           Carga archivos de consumo en Configuración para ver esta vista.</div></div>`
       : !anCriticoAlmSel ? `
-      <div style="padding:2px 2px 10px;color:var(--muted);font-size:13px">Elige el almacén para ver sus materiales críticos (existencia &lt; 1 mes de su propio consumo):</div>
-      <div id="an-crit-picker" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px"></div>`
+      <div class="an-hint" style="margin-bottom:10px">Elige el almacén para ver sus materiales críticos (existencia &lt; 1 mes de su propio consumo):</div>
+      <div id="an-crit-picker" class="an-pick"></div>`
       : `
-      <div class="controls" style="margin-top:4px">
+      <div class="controls">
         <button class="linkish" id="an-crit-cambiar">← Cambiar almacén</button>
         <span style="font-weight:700;padding:0 4px">${anCriticoAlmSel} · ${anNombre(anCriticoAlmSel)}${anCriticoAlmSel===DIST()?" — Distribuidor":""}</span>
         <input type="search" id="an-crit-buscar" placeholder="Buscar catálogo o descripción…">
         <label class="chk"><input type="checkbox" id="an-crit-solo"> Solo críticos</label>
         <label class="chk"><input type="checkbox" id="an-crit-solo-compra"> Solo requieren compra</label>
-        <button class="btn" id="an-btn-exp-crit" style="display:none;margin-left:auto">⬇ Exportar</button>
+        <button class="btn" id="an-btn-exp-crit" style="display:none;margin-left:auto">${AN_ICON.dl} Exportar</button>
       </div>
-      <div style="font-size:12px;color:var(--muted);padding:2px 2px 4px">⚠ Crítico = existencia menor a 1 mes de consumo propio (umbral fijo, no usa Stock obj.) · 🔄 Cubierto por sustituto = crítico individual, pero el Nombre Genérico completo alcanza ≥1 mes · 🛒 Requiere compra = sigue faltando aún sumando sustitutos</div>
+      <div class="an-hint">Crítico = existencia menor a 1 mes de consumo propio (umbral fijo, no usa Stock obj.) · Cubierto por sustituto = crítico individual, pero el Nombre Genérico completo alcanza ≥1 mes · Requiere compra = sigue faltando aún sumando sustitutos</div>
       <div class="panel"><div class="panel-head"><h2>Materiales · Consumo propio</h2><span class="pill" id="an-crit-count"></span></div>
         <div class="scroll" id="an-tabla-crit"></div></div>`}
     </div>
     <!-- Panel ENCONTRAR MATERIAL -->
     <div id="an-panel-buscar" ${anTab_!=="buscar"?"hidden":""}>
-      <div class="controls" style="margin-top:4px">
+      <div class="controls">
         <div class="an-cat-wrap" style="flex:1;min-width:220px">
           <input id="an-buscar-input" class="an-cat-input" placeholder="Buscar catálogo por número o descripción…" autocomplete="off">
           <div id="an-buscar-sugs" class="an-cat-sugs"></div>
         </div>
-        <button class="btn" id="an-btn-exp-buscar" style="display:none">⬇ Exportar</button>
+        <button class="btn" id="an-btn-exp-buscar" style="display:none">${AN_ICON.dl} Exportar</button>
       </div>
       <div id="an-buscar-desc" class="an-desc" style="font-size:13px;color:var(--muted);padding:4px 2px">Escribe un catálogo para ver en qué almacenes hay existencia.</div>
       <div class="panel"><div class="panel-head"><h2>Almacenes con existencia</h2><span class="pill" id="an-buscar-count"></span></div>
@@ -171,14 +285,14 @@ function modAnalisis(){
     </div>
     <!-- Panel POR SUSTITUTOS -->
     <div id="an-panel-sustitutos" ${anTab_!=="sustitutos"?"hidden":""}>
-      <div class="controls" style="margin-top:4px">
+      <div class="controls">
         <input type="search" id="an-sust-buscar" placeholder="Buscar Nombre Genérico…">
-        <button class="btn" id="an-btn-exp-sust" style="margin-left:auto">⬇ Exportar</button>
+        <button class="btn" id="an-btn-exp-sust" style="margin-left:auto">${AN_ICON.dl} Exportar</button>
       </div>
-      <div style="font-size:12px;color:var(--muted);padding:2px 2px 4px">🚫 Sin existencia = ningún catálogo del grupo tiene existencia en D041 · consumo y existencia son la suma de todos los sustitutos del grupo</div>
+      <div style="font-size:12px;color:var(--muted);padding:2px 2px 4px">Sin existencia = ningún catálogo del grupo tiene existencia en D041 · consumo y existencia son la suma de todos los sustitutos del grupo</div>
       <div class="panel"><div class="panel-head"><h2>Nombres genéricos (sustitutos)</h2><span class="pill" id="an-sust-count"></span></div>
         <div class="scroll" id="an-tabla-sust"></div></div>
-    </div>`;
+    </div></div></div>`;
 
   // ---- Volver al menú ----
   $("#anBtnHome").onclick=()=>{ anTab_="hub"; modAnalisis(); };
@@ -191,6 +305,15 @@ function modAnalisis(){
   const repintarCat=()=>{ if(anCatSel) anRenderTablaCat(anSortCatCol); };
   const repintarAlm=()=>{ if($("#an-alm-sel")?.value) anRenderAlm(); };
   $("#anMStk").oninput=()=>{ repintarCat(); repintarAlm(); };
+  anPintarHint();
+  const mc=$("#anMCPM");
+  if(mc) mc.oninput=()=>{
+    const v=Math.max(1,parseInt(mc.value)||1); anNCPM=v; anPintarHint();
+    repintarCat(); repintarAlm();
+    if(anTab_==="critico"&&anCriticoAlmSel){ anRenderCriticos(anCriticoAlmSel); }
+    if(anTab_==="sustitutos"){ anRenderSustitutos(); }
+    _renderFijadas();
+  };
   // ---- Picker de almacén para Críticos ----
   if(anTab_==="critico"){
     if(!anCriticoAlmSel){
@@ -201,26 +324,10 @@ function modAnalisis(){
       const resto=lista.filter(a=>a!==DIST()).sort((a,b)=>anNombre(a).localeCompare(anNombre(b)));
       const ordenada=conD?[DIST(),...resto]:resto;
       if(picker) picker.innerHTML=`
-        <style>
-          @keyframes anCardIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-          .an-alm-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;
-            cursor:pointer;box-shadow:var(--shadow);animation:anCardIn .3s ease both;position:relative;overflow:hidden;
-            transition:transform .15s,box-shadow .15s,border-color .15s}
-          .an-alm-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
-          .an-alm-card:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(15,27,45,.14);border-color:var(--primary)}
-          .an-alm-card .code{font-weight:800;font-size:15px;color:var(--primary)}
-          .an-alm-card .name{font-size:12.5px;color:var(--muted);margin-top:3px}
-          .an-alm-card.principal{background:linear-gradient(135deg,var(--primary-d),var(--primary) 70%);border-color:var(--primary-d)}
-          .an-alm-card.principal::before{background:#ffd54a}
-          .an-alm-card.principal .code,.an-alm-card.principal .name{color:#fff}
-          .an-alm-card.principal .name{color:rgba(255,255,255,.85)}
-          .an-alm-card .tag{position:absolute;top:8px;right:10px;font-size:10px;font-weight:700;
-            background:#ffd54a;color:#5c3d00;padding:2px 7px;border-radius:20px}
-        </style>
         ${ordenada.map((a,i)=>`
           <div class="an-alm-card ${a===DIST()?"principal":""}" data-a="${a}" style="animation-delay:${(i*.03).toFixed(2)}s">
-            ${a===DIST()?'<span class="tag">★ Principal</span>':""}
-            <div class="code">🏬 ${a}</div>
+            ${a===DIST()?'<span class="tag">Principal</span>':""}
+            <div class="code">${a}</div>
             <div class="name">${anNombre(a)}${a===DIST()?" — Distribuidor":""}</div>
           </div>`).join("")}`;
       picker?.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>{ anCriticoAlmSel=el.dataset.a; modAnalisis(); });
@@ -302,7 +409,34 @@ function modAnalisis(){
 // CPM matemáticamente correcto y automático, sin depender de que alguien lo recuerde ajustar:
 // el consumo total de cada archivo se divide entre el número real de meses que representa.
 // Hoy en día: D041 = 12 meses (su archivo trae 12 columnas de mes), todos los demás = 6 meses.
-function anPerAlm(alm){ return alm===DIST() ? 12 : 6; }
+let anNCPM=null, _anCC={};
+const anMesesDisp=()=> (window.consumosMensuales&&consumosMensuales.doc) ? consumosMensuales.doc.periodo.meses.length : 0;
+function anVentana(){ return Math.max(1, Math.round(anNCPM || DB.meta?.meses_cpm || 6)); }
+const anTieneMensual=alm=>!!(window.consumosMensuales&&consumosMensuales.doc&&consumosMensuales.doc.alm[alm]);
+// Con consumos mensuales, todos los almacenes usan la misma ventana (últimos N meses).
+// Sin ellos, queda el comportamiento anterior (D041 = 12 meses, resto = 6).
+function anPerAlm(alm){ return anTieneMensual(alm) ? anVentana() : (alm===DIST() ? 12 : 6); }
+function anConsAlm(alm){
+  if(!anTieneMensual(alm)) return DB.consumos?.[alm]||{};
+  const doc=consumosMensuales.doc, N=anVentana(), k=alm+"|"+N+"|"+doc.actualizado;
+  if(_anCC[k]) return _anCC[k];
+  const o={}; for(const cat in doc.alm[alm]) o[cat]=consumoVentana(alm,cat,N);
+  return (_anCC[k]=o);
+}
+const anCons=(alm,cat)=>anConsAlm(alm)[cat]||0;
+function anCpmTxt(alm){
+  if(alm? anTieneMensual(alm) : anMesesDisp()) return `CPM: últimos ${anVentana()} meses (${consumosMensuales.periodoTxt().replace(/ \(.*/,"")})`;
+  return alm ? `CPM: ${anPerAlm(alm)} meses` : "CPM: 6 meses (12 para D041)";
+}
+function anPintarHint(){
+  const h=$("#anHint"); if(!h) return;
+  const M=anMesesDisp();
+  if(M){
+    const N=+$("#anMCPM")?.value||anVentana();
+    if(N>M){ h.className="an-hint warn"; h.innerHTML=`Solo hay ${M} meses cargados (${consumosMensuales.periodoTxt().replace(/ \(.*/,"")}); se promedia con ${M}.`; }
+    else { h.className="an-hint"; h.innerHTML=`Consumo promedio de los últimos ${N} meses · disponibles: ${M} (${consumosMensuales.periodoTxt().replace(/ \(.*/,"")})`; }
+  } else { h.className="an-hint"; h.textContent="CPM: 6 meses (12 en D041), automático."; }
+}
 function anMStk(){ return Math.max(0.1,parseFloat($("#anMStk")?.value)||1.5); }
 
 /* ---- Análisis por catálogo (distribución entre almacenes) ---- */
@@ -313,7 +447,7 @@ function anRenderTablaCat(col){
   const qFilt=($("#an-cat-filtro")?.value||"").toLowerCase(), soloDem=$("#an-cat-solo")?.checked, soloRec=$("#an-cat-rec")?.checked;
   const alms=almList().map(a=>a.clave);
   anDatosCat=alms.map(alm=>{
-    const cons=(DB.consumos?.[alm]?.[cat])||0;
+    const cons=anCons(alm,cat);
     const ex=(DB.existencias?.[cat]?.[alm])||0;
     const per=anPerAlm(alm);
     const mens=cons/per, nec=mens*obj, dist=Math.max(0,nec-ex);
@@ -327,7 +461,8 @@ function anRenderTablaCat(col){
   });
   anDatosCat.sort((a,b)=>{
     if(anSortCatCol==="alm") return a.alm.localeCompare(b.alm)*anSortCatDir;
-    return ((a[anSortCatCol]||0)-(b[anSortCatCol]||0))*anSortCatDir;
+    const d=((a[anSortCatCol]||0)-(b[anSortCatCol]||0))*anSortCatDir;
+    return d || (b.cons-a.cons) || a.alm.localeCompare(b.alm);   // empate: primero los que sí tienen consumo
   });
   const ic=c=>c===anSortCatCol?(anSortCatDir===1?" ▲":" ▼"):" ⇅";
   const anFmt=(n,d=0)=>n==null||isNaN(n)?"-":Number(n).toLocaleString("es-MX",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -345,9 +480,9 @@ function anRenderTablaCat(col){
   </tr></thead><tbody>${anDatosCat.length? anDatosCat.map(({alm,cons,mens,ex,nec,dist})=>{
     const nc=cons===0;
     const badge=nc?`<span class="an-badge g">Sin consumo</span>`
-      :dist<0.5?`<span class="an-badge v">✓ Suficiente</span>`
-      :dist<=mens?`<span class="an-badge a">↑ Bajo</span>`
-      :`<span class="an-badge r">⚠ Déficit</span>`;
+      :dist<0.5?`<span class="an-badge v">Suficiente</span>`
+      :dist<=mens?`<span class="an-badge a">Bajo</span>`
+      :`<span class="an-badge r">Déficit</span>`;
     const yaFijada=_anFijadas.some(f=>f.cat===cat&&f.alm===alm);
     return `<tr>
       <td><div class="an-alm-code">${alm}</div><div class="an-alm-name">${anNombre(alm)}</div></td>
@@ -361,7 +496,7 @@ function anRenderTablaCat(col){
           data-desc="${(m.desc||"").replace(/"/g,"")}" data-um="${m.um||""}"
           data-cons="${cons}" data-ex="${ex}" data-dist="${dist}"
           style="${yaFijada?"background:var(--primary);color:#fff":""}"
-          title="${yaFijada?"Ya fijada":"Fijar en tabla custom"}">📌</button></td>
+          title="${yaFijada?"Ya fijada":"Fijar en tabla custom"}">${AN_ICON.pin}</button></td>
     </tr>`;}).join(""):`<tr><td colspan="8" class="empty">Sin datos con los filtros actuales.</td></tr>`}</tbody>`;
   tbl.querySelectorAll(".an-fijar").forEach(btn=>btn.onclick=()=>{
     const {cat,alm,desc,um,cons,ex,dist}=btn.dataset;
@@ -404,7 +539,7 @@ function _tplTablaFijadas(){
   const anFmt=(n,d=0)=>n==null||isNaN(n)?"-":Number(n).toLocaleString("es-MX",{minimumFractionDigits:d,maximumFractionDigits:d});
   const filas=_anFijadas.map(f=>{
     const m=mat(f.cat);
-    const cons=(DB.consumos?.[f.alm]?.[f.cat])||0;
+    const cons=anCons(f.alm,f.cat);
     const per=anPerAlm(f.alm);
     const mens=cons/per, nec=mens*obj;
     const ex=DB.existencias?.[f.cat]?.[f.alm]||0;
@@ -421,7 +556,7 @@ function _tplTablaFijadas(){
     </tr></thead><tbody>${filas.map((f,i)=>`
       <tr ${f.critico?'style="background:var(--low-bg)"':""}>
         <td class="cat num">${f.cat}</td>
-        <td style="font-size:12px;max-width:220px">${f.desc||""}</td>
+        <td><div class="an-d" title="${((f.desc)||"").replace(/"/g,"")}">${f.desc||""}</div></td>
         <td style="font-size:12px">${f.alm} · ${anNombre(f.alm)}</td>
         <td class="r" style="font-size:11px;color:var(--muted)">${f.um||""}</td>
         <td class="r num">${anFmt(f.mens,1)}</td>
@@ -435,13 +570,13 @@ function _exportarCustom(){
   if(!_anFijadas.length){ alert("No hay filas fijadas."); return; }
   const obj=anMStk();
   const aoa=[
-    [`Tabla personalizada · Stock obj. ${obj}m · CPM: 6 meses (12 para D041)`],
+    [`Tabla personalizada · Stock obj. ${obj}m · ${anCpmTxt()}`],
     [],
     ["Catálogo","Descripción","U.M.","Almacén","Nombre almacén","Consumo total",
      "Cons. mensual","Existencia",`Stock obj.(${obj}m)`,"Distribución","D041 disponible","Meses restantes","Crítico"],
     ..._anFijadas.map(f=>{
       const m=mat(f.cat);
-      const cons=(DB.consumos?.[f.alm]?.[f.cat])||0;
+      const cons=anCons(f.alm,f.cat);
       const per=anPerAlm(f.alm);
       const mens=cons/per, nec=mens*obj;
       const ex=DB.existencias?.[f.cat]?.[f.alm]||0;
@@ -462,7 +597,7 @@ function _anSortCat(col){ anRenderTablaCat(col); }
 function anRenderAlm(){
   const alm=$("#an-alm-sel")?.value; if(!alm) return;
   const per=anPerAlm(alm), obj=anMStk();
-  const cAlm=DB.consumos?.[alm]||{}, eAlm={};
+  const cAlm=anConsAlm(alm), eAlm={};
   // existencias del almacén
   for(const [cat,e] of Object.entries(DB.existencias)) if(alm in e) eAlm[cat]=e[alm];
   const q=($("#an-alm-buscar")?.value||"").toLowerCase();
@@ -511,11 +646,11 @@ function _pintarTablaAlm(obj){
       <th>D041</th><th></th>
     </tr></thead><tbody>${filas.map(({cat,desc,um,cons,mens,ex,nec,dist,exD})=>{
       const badge=dist<0.5?""
-        :exD>=dist?`<span class="an-badge v">✓</span>`:`<span class="an-badge r">Insuf.</span>`;
+        :exD>=dist?`<span class="an-badge v">OK</span>`:`<span class="an-badge r">Insuf.</span>`;
       const yaFijada=_anFijadas.some(f=>f.cat===cat&&f.alm===alm);
       return `<tr>
         <td class="cat num">${cat}</td>
-        <td style="font-size:12px;max-width:220px">${desc||""}</td>
+        <td><div class="an-d" title="${((desc)||"").replace(/"/g,"")}">${desc||""}</div></td>
         <td class="r" style="font-size:11px;color:var(--muted)">${um||""}</td>
         <td class="r num">${anFmt(mens,1)}</td>
         <td class="r num">${anFmt(ex)}</td>
@@ -526,7 +661,7 @@ function _pintarTablaAlm(obj){
         <td><button class="btn an-fijar-alm" data-cat="${cat}" data-alm="${alm}"
             data-desc="${(desc||"").replace(/"/g,"")}" data-um="${um||""}" data-cons="${cons}" data-ex="${ex}"
             style="${yaFijada?"background:var(--primary);color:#fff":""}"
-            title="${yaFijada?"Ya fijada":"Fijar en tabla personalizada"}">📌</button></td></tr>`;
+            title="${yaFijada?"Ya fijada":"Fijar en tabla personalizada"}">${AN_ICON.pin}</button></td></tr>`;
     }).join("")}</tbody></table></div>`;
   if(btnExp) btnExp.style.display="inline-flex";
   wrap.querySelectorAll(".an-fijar-alm").forEach(btn=>btn.onclick=()=>{
@@ -539,12 +674,20 @@ function _anSortAlm(col){
   if(col===anSortAlmCol) anSortAlmDir=-anSortAlmDir; else { anSortAlmCol=col; anSortAlmDir=["cat","desc","area"].includes(col)?1:-1; }
   _pintarTablaAlm(anMStk());
 }
+function anExportarAlm(){
+  if(!anDatosAlm.length) return; const alm=$("#an-alm-sel")?.value, obj=anMStk();
+  descargarXLSX([
+    [`Almacén ${alm} · ${anNombre(alm)} — qué repartir desde ${DIST()}`,""],[`${anCpmTxt(alm)} | Stock obj: ${obj}m`,""],
+    [],["Catálogo","Descripción","UM","Área","Consumo total","Cons. mensual","Existencia",`Stock obj.(${obj}m)`,"Distribución",`${DIST()} disponible`],
+    ...anDatosAlm.map(r=>[r.cat,r.desc||"",r.um||"",r.area||"",r.cons,+(r.mens.toFixed(2)),r.ex,+(r.nec.toFixed(2)),+(r.dist.toFixed(1)),r.exD])
+  ],"Distribución",`Dist_${alm}_${fechaTag()}`);
+}
 function anExportarCat(){
   if(!anCatSel) return; const cat=anCatSel, m=mat(cat), obj=anMStk();
   // Usar exactamente los mismos filtros y datos que anRenderTablaCat (r.mens ya viene calculado con el CPM correcto por almacén)
   const rows=anDatosCat.map(r=>[r.alm,anNombre(r.alm),r.cons,+(r.mens.toFixed(2)),r.ex,+(r.nec.toFixed(2)),+(r.dist.toFixed(1)),r.exD]);
   descargarXLSX([
-    [`Catálogo: ${cat} — ${m.desc||""}`,""],[`CPM: 6 meses (12 para D041) | Stock obj: ${obj}m`,""],
+    [`Catálogo: ${cat} — ${m.desc||""}`,""],[`${anCpmTxt()} | Stock obj: ${obj}m`,""],
     [],["Almacén","Nombre","Consumo total","Cons. mensual","Existencia",`Stock obj.(${obj}m)`,"Distribución","D041 disponible"],
     ...rows
   ],"Distribución",`Dist_${cat}_${fechaTag()}`);
@@ -552,7 +695,7 @@ function anExportarCat(){
 /* ---- Consumo propio por almacén: global de materiales, críticos marcados (<1 mes) ---- */
 function anRenderCriticos(alm){
   const per=anPerAlm(alm);
-  const cAlm=DB.consumos?.[alm]||{};
+  const cAlm=anConsAlm(alm);
   const eAlm={};
   for(const [cat,e] of Object.entries(DB.existencias)) if(alm in e) eAlm[cat]=e[alm];
 
@@ -639,11 +782,11 @@ function _pintarTablaCriticos(){
     </tr></thead><tbody>${filas.map(({cat,desc,um,cons,mens,ex,restan,critico,tieneCons,ng,exSustitutos,necesitaComprar})=>{
       const yaFijada=_anFijadas.some(f=>f.cat===cat&&f.alm===alm);
       let badge="";
-      if(necesitaComprar) badge='<span class="an-badge r">🛒 Comprar</span>';
-      else if(critico) badge='<span class="an-badge" style="background:var(--dist-bg,#fdf6e3);color:var(--dist,#b8860b)">🔄 Cubierto por sustituto</span>';
+      if(necesitaComprar) badge='<span class="an-badge r">Comprar</span>';
+      else if(critico) badge='<span class="an-badge" style="background:var(--dist-bg,#fdf6e3);color:var(--dist,#b8860b)">Cubierto por sustituto</span>';
       return `<tr ${necesitaComprar?'style="background:var(--low-bg)"':""}>
         <td class="cat num">${cat}</td>
-        <td style="font-size:12px;max-width:260px">${desc||""}</td>
+        <td><div class="an-d" title="${((desc)||"").replace(/"/g,"")}">${desc||""}</div></td>
         <td class="r" style="font-size:11px;color:var(--muted)">${um||""}</td>
         <td class="r num" style="${tieneCons?"":"color:var(--muted);font-style:italic"}">${tieneCons?anFmt(mens,1):"Sin consumo"}</td>
         <td class="r num">${anFmt(ex)}</td>
@@ -653,7 +796,7 @@ function _pintarTablaCriticos(){
         <td><button class="btn an-fijar-crit" data-cat="${cat}" data-alm="${alm}"
             data-desc="${(desc||"").replace(/"/g,"")}" data-um="${um||""}" data-cons="${cons}" data-ex="${ex}"
             style="${yaFijada?"background:var(--primary);color:#fff":""}"
-            title="${yaFijada?"Ya fijada":"Fijar en tabla personalizada"}">📌</button></td>
+            title="${yaFijada?"Ya fijada":"Fijar en tabla personalizada"}">${AN_ICON.pin}</button></td>
       </tr>`;}).join("")}</tbody></table></div>`;
   if(btnExp) btnExp.style.display="inline-flex";
   wrap.querySelectorAll(".an-fijar-crit").forEach(btn=>btn.onclick=()=>{
@@ -673,7 +816,7 @@ function anExportarCriticos(){
   const filas=_filasCriticos();
   descargarXLSX([
     [`Materiales ${alm} · ${anNombre(alm)} — Consumo propio${soloCompra?" (solo requieren compra)":soloCrit?" (solo críticos)":" (global)"}`,""],
-    [`CPM: ${per} meses (${alm===DIST()?"D041 → 12 meses":"6 meses"}) | Crítico = existencia < 1 mes de consumo propio | Requiere compra = sigue faltando aún sumando existencia de sustitutos (mismo Nombre Genérico)`,""],
+    [`${anCpmTxt(alm)} | Crítico = existencia < 1 mes de consumo propio | Requiere compra = sigue faltando aún sumando existencia de sustitutos (mismo Nombre Genérico)`,""],
     [],["Catálogo","Descripción","UM","Consumo mensual","Existencia","Meses restantes","Crítico","Existencia sustitutos","Requiere compra"],
     ...filas.map(r=>[r.cat,r.desc,r.um,
       r.tieneCons?+(r.mens.toFixed(2)):"Sin consumo",
@@ -730,7 +873,7 @@ function anExportarBuscar(){
 /* ---- Por sustitutos: cada Nombre Genérico como grupo, existencia/consumo combinados en D041 ---- */
 function anRenderSustitutos(){
   const D=DIST(), per=anPerAlm(D);
-  const cD=DB.consumos?.[D]||{};
+  const cD=anConsAlm(D);
   const eD={};
   for(const [cat,e] of Object.entries(DB.existencias)) if(D in e) eD[cat]=e[D];
 
@@ -785,7 +928,7 @@ function _pintarTablaSustitutos(){
         <td class="r num">${anFmt(g.mens,1)}</td>
         <td class="r num" style="${g.critico?"font-weight:700;color:var(--low)":""}">${anFmt(g.exTotal)}</td>
         <td class="r num">${g.restan==null?"—":anFmt(g.restan,2)}</td>
-        <td>${g.critico?'<span class="an-badge r">🚫 Sin existencia</span>':""}</td>
+        <td>${g.critico?'<span class="an-badge r">Sin existencia</span>':""}</td>
         <td><button class="linkish" onclick="_anToggleSustGrupo('${g.ng.replace(/'/g,"\\'")}')">${anSustExpandido===g.ng?"▴ Ocultar":"▾ Ver catálogos"}</button></td>
       </tr>
       ${anSustExpandido===g.ng?`<tr><td colspan="7" style="padding:0">${_tplDetalleSustGrupo(g)}</td></tr>`:""}
@@ -822,12 +965,12 @@ function _tplDetalleSustGrupo(g){
       <tbody>${filas.map(f=>`
         <tr>
           <td class="cat num" style="font-size:12px">${f.cat}</td>
-          <td style="font-size:12px">${f.desc||""}</td>
+          <td><div class="an-d" title="${(f.desc||"").replace(/"/g,"")}">${f.desc||""}</div></td>
           <td class="r" style="font-size:11px;color:var(--muted)">${f.um||""}</td>
           <td class="r num" style="font-size:12px">${anFmt(f.ex)}</td>
           <td><button class="btn an-fijar-sust" data-cat="${f.cat}" data-alm="${D}"
               data-desc="${(f.desc||"").replace(/"/g,"")}" data-um="${f.um||""}" data-ex="${f.ex}"
-              style="${f.yaFijada?"background:var(--primary);color:#fff":""}" title="${f.yaFijada?"Ya fijada":"Fijar"}">📌</button></td>
+              style="${f.yaFijada?"background:var(--primary);color:#fff":""}" title="${f.yaFijada?"Ya fijada":"Fijar"}">${AN_ICON.pin}</button></td>
         </tr>`).join("")}</tbody>
     </table></div>`;
 }
