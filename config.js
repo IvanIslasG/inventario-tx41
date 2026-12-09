@@ -22,6 +22,7 @@ function modConfig(){
         </div></div>
       </div>
 
+      <div style="display:grid;gap:14px">
       <div class="panel"><div class="panel-head"><h2>✏️ Editar un material</h2><span class="pill">Admin</span></div>
         <div style="padding:16px;display:grid;gap:12px">
           <p style="margin:0;color:var(--muted);font-size:13px">Corrige a mano el área, ubicación, descripción o UM de un catálogo del maestro
@@ -32,6 +33,13 @@ function modConfig(){
           </div>
           <div id="cfgMatForm"></div>
         </div>
+      </div>
+      <div class="panel"><div class="panel-head"><h2>📊 Consumos mensuales</h2><span class="pill">Para OR</span></div>
+        <div style="padding:16px;display:grid;gap:12px">
+          <p style="margin:0;color:var(--muted);font-size:13px" id="cfgConsEstado">${(window.consumosMensuales&&consumosMensuales.doc)?`Cargado: <b>${consumosMensuales.periodoTxt()}</b> · ${consumosMensuales.almacenes().length} almacenes.`:"Aún no hay consumos mensuales cargados."} Sube el Excel de consumo (una hoja por año) y el sistema calcula el promedio mensual por material y almacén.</p>
+          <div><button class="btn" onclick="abrirConsumos()">Actualizar consumos</button></div>
+        </div>
+      </div>
       </div>
     </div>
 

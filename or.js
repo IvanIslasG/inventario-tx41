@@ -435,7 +435,7 @@ function _tplPaso1Alm(alms){
     "<div class=\"or\"><div class=\"or-wrap\">" +
     "<div class=\"or-head\"><div class=\"or-eyebrow\">Sistema auxiliar · TX41</div>" +
     "<h1>Orden de Reabasto</h1>" +
-    "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + (window.consumosMensuales&&consumosMensuales.doc?" · Consumos " + consumosMensuales.periodoTxt():"") + " · <a href=\"#\" onclick=\"abrirConsumos();return false\" style=\"color:var(--or-pri,#0a4ea3)\">Actualizar consumos</a></p></div>" +
+    "<p>Telmex RNUM · " + _orEsc(almName(DIST())) + " · " + DIST() + (window.consumosMensuales&&consumosMensuales.doc?" · Consumos " + consumosMensuales.periodoTxt():"") + "</p></div>" +
     "<div class=\"or-lab\" style=\"margin-top:8px\">¿Con qué almacén vas a trabajar?</div>" +
     "<div class=\"or-search\">" + _orSearchSvg + "<input type=\"search\" id=\"or-alm-search\" placeholder=\"Buscar almacén por clave o nombre\" autocomplete=\"off\" oninput=\"_filtrarAlmMenu(this.value)\"></div>" +
     "<div id=\"or-alm-grid\" class=\"or-tiles\">" + tarjetas + "</div>" +
