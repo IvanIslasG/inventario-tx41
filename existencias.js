@@ -288,7 +288,7 @@ function renderDetalleInv(){
       <div class="ex-scroll"><table id="invTable"></table></div></div></div>`;
   $("#invCambiarAlm2").onclick=()=>{ invAlmacenSel=null; invSel=null; modInventario(); window.scrollTo(0,0); };
   $("#invVolver").onclick=()=>{ invSel=null; modInventario(); window.scrollTo(0,0); };
-  $("#invSearch").oninput=()=>pintarInv(false);
+  let _invT; $("#invSearch").oninput=()=>{ clearTimeout(_invT); _invT=setTimeout(()=>pintarInv(false),220); };
   if(esTodo) $("#invArea").onchange=()=>pintarInv(true); else $("#invUbi").onchange=()=>pintarInv(true);
   ["invCeros","invTras","invTransito","invLotes","invLotesCeros"].forEach(id=>$("#"+id).onchange=()=>pintarInv(true));
   $("#invExport").onclick=()=> exportarFiltrado();
@@ -336,13 +336,13 @@ function pintarInv(animar){
     ? `<th data-c="cat">Catálogo</th><th data-c="desc">Descripción</th><th data-c="area">Área</th>${colUbic}<th data-c="exist" class="r">Existencia</th><th data-c="tras" class="r">Traslado</th><th data-c="transitoPt" class="r">Tránsito PT</th>`
     : `<th data-c="cat">Catálogo</th><th data-c="desc">Descripción</th><th data-c="um">U.M.</th>${colUbic}<th data-c="exist" class="r">Existencia</th><th data-c="tras" class="r">Traslado</th><th data-c="transitoPt" class="r">Tránsito PT</th>`;
   const ncols = (esDist?6:5)+1;
-  $("#invTable").innerHTML=`<thead><tr>${cols}</tr></thead><tbody class="${animar?"fade":""}">${
-    rows.length? rows.map(r=>{
+  // Render por tandas: miles de filas de golpe tumban el navegador del celular. Se pintan 120 y el resto al hacer scroll.
+  const ocultarLotesCeros = $("#invLotesCeros")?.checked;
+  const filaHtml = r=>{
       const ex = r.exist===null ? `<span style="color:var(--zero);font-style:italic">—</span>`
                 : `<span class="stk ${stkClass(r.exist)}">${nfmt(r.exist)}</span>`;
       const tr = r.tras>0 ? `<span class="stk tras">${nfmt(r.tras)}</span>` : `<span style="color:var(--zero)">—</span>`;
       const tp = r.transitoPt>0 ? `<span class="stk tras">${nfmt(r.transitoPt)}</span>` : `<span style="color:var(--zero)">—</span>`;
-      const ocultarLotesCeros = $("#invLotesCeros")?.checked;
       const lotesVisibles = ocultarLotesCeros
         ? (r.lotes||[]).filter(l=> (l.lib>0) || (l.tras>0) || (l.transitoPt>0))
         : (r.lotes||[]);
@@ -364,15 +364,36 @@ function pintarInv(animar){
                <td class="r num" style="color:var(--low)">${nfmt(l.transitoPt||0)}</td></tr>`).join("")}</tbody></table></div></td></tr>`
         : "";
       return main+filaLotes;
-    }).join("") : `<tr><td colspan="${ncols}" class="empty">Sin coincidencias.</td></tr>`}</tbody>`;
+  };
+  const LOTE=120; let pintadas=0;
+  if(window._invObs){ try{window._invObs.disconnect();}catch(e){} window._invObs=null; }
+  $("#invTable").innerHTML=`<thead><tr>${cols}</tr></thead><tbody class="${animar?"fade":""}"></tbody>`;
+  const tb=$("#invTable").querySelector("tbody");
+  if(!rows.length){ tb.innerHTML=`<tr><td colspan="${ncols}" class="empty">Sin coincidencias.</td></tr>`; }
+  const pintarMas=()=>{
+    const ant=tb.querySelector(".inv-mas"); if(ant) ant.remove();
+    const fin=Math.min(rows.length,pintadas+LOTE);
+    let h=""; for(let i=pintadas;i<fin;i++) h+=filaHtml(rows[i]);
+    pintadas=fin; tb.insertAdjacentHTML("beforeend",h);
+    if(pintadas<rows.length){
+      tb.insertAdjacentHTML("beforeend",`<tr class="inv-mas"><td colspan="${ncols}" style="text-align:center;padding:14px"><button type="button" class="btn" id="invMasBtn">Mostrar más · quedan ${nfmt(rows.length-pintadas)}</button></td></tr>`);
+      const btn=$("#invMasBtn"); btn.onclick=pintarMas;
+      if("IntersectionObserver" in window){
+        window._invObs=new IntersectionObserver(es=>{ if(es[0].isIntersecting){ window._invObs.disconnect(); pintarMas(); } },{rootMargin:"600px"});
+        window._invObs.observe(btn);
+      }
+    }
+  };
+  if(rows.length) pintarMas();
   $("#invTable").querySelectorAll("th[data-c]").forEach(th=>{ if(th.dataset.c===invSort.col){ th.classList.add("sorted"); th.dataset.d=invSort.dir>0?"↑":"↓"; } });
   $("#invTable").querySelectorAll("th[data-c]").forEach(th=> th.onclick=()=>{
     const c=th.dataset.c; invSort={col:c,dir:invSort.col===c?-invSort.dir:(c==="exist"||c==="tras"||c==="transitoPt"?-1:1)}; pintarInv(true); });
-  $("#invTable").querySelectorAll(".lote-badge").forEach(b=> b.onclick=()=>{
+  $("#invTable").onclick=(ev)=>{
+    const b=ev.target.closest(".lote-badge"); if(!b) return;
     const row=document.getElementById("lt-"+b.dataset.lt); if(!row) return;
     const inn=row.querySelector(".lotes-in");
     if(row.hidden){ row.hidden=false; inn.classList.remove("closing"); b.classList.add("open"); }
-    else { inn.classList.add("closing"); b.classList.remove("open"); setTimeout(()=>{ if(inn.classList.contains("closing")) row.hidden=true; },160); } });
+    else { inn.classList.add("closing"); b.classList.remove("open"); setTimeout(()=>{ if(inn.classList.contains("closing")) row.hidden=true; },160); } };
 }
 
 /* ---- Exportaciones de Inventario ---- */
