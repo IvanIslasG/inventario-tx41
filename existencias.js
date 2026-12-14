@@ -79,6 +79,17 @@ const EX_CSS = `
 .ex-tile.dist .b{background:rgba(255,255,255,.18);color:#fff}
 .ex-tile.dist:hover{background:#0b5fc4}
 .ex-tile.off{cursor:not-allowed;opacity:.6;background:#fafbfd}
+.ex-tile .fav{position:absolute;top:6px;right:7px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;font-size:16px;line-height:1;
+  color:#a9b4c3;cursor:pointer;transition:color .12s,background .12s,transform .12s}
+.ex-tile .fav:hover{color:#e0a526;background:rgba(224,165,38,.14)}
+.ex-tile .fav.on{color:#e0a526}
+.ex-tile .fav:active{transform:scale(.85)}
+.ex-tile.dist .fav{color:rgba(255,255,255,.65)}.ex-tile.dist .fav.on,.ex-tile.dist .fav:hover{color:#ffd45e}
+.ex-tile:has(.fav) .b{right:36px}
+.ex-tile:has(.fav) .n{padding-right:22px}
+.ex-grp-h .ex-sub{font-weight:500;text-transform:none;letter-spacing:0;opacity:.75}
+.ex-grp.fav-grp .ex-grp-h{color:#9a6b00}
+
 .ex-tile.off .b{background:#fdf1de;color:#8a5200}
 .ex-empty{padding:36px 10px;text-align:center;color:var(--ex-mut)}
 .ex-note{margin:6px 0 0;padding:9px 13px;border-radius:9px;background:#fbf4e6;color:#6b4400;font-size:12.5px;box-shadow:inset 0 0 0 1px rgba(180,83,9,.2)}
@@ -169,8 +180,16 @@ function _exCss(){ if(document.getElementById("exStyle")) return; const s=docume
 const _exEsc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const _exSearchSvg='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 
+/* ---- Favoritos y usados recientemente (solo en este equipo) ---- */
+const EX_FAV_KEY="ex_alm_fav_v1", EX_USO_KEY="ex_alm_uso_v1";
+function _exFavGet(){ try{ const a=JSON.parse(localStorage.getItem(EX_FAV_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function _exFavToggle(c){ const a=_exFavGet(), i=a.indexOf(c); if(i>=0) a.splice(i,1); else a.push(c); try{ localStorage.setItem(EX_FAV_KEY,JSON.stringify(a)); }catch(e){} }
+function _exUsoGet(){ try{ return JSON.parse(localStorage.getItem(EX_USO_KEY)||"{}")||{}; }catch(e){ return {}; } }
+function _exUsoReg(c){ const u=_exUsoGet(); u[c]={n:((u[c]&&u[c].n)||0)+1,t:Date.now()}; try{ localStorage.setItem(EX_USO_KEY,JSON.stringify(u)); }catch(e){} }
+function _exRecientes(valid,max){ const u=_exUsoGet(); return Object.keys(u).filter(c=>valid.has(c)).sort((a,b)=>u[b].t-u[a].t).slice(0,max); }
+
 /* ---- Pantalla de selección de almacén ---- */
-function renderSelectorAlmacen(){
+function renderSelectorAlmacen(qPrev){
   _exCss();
   $("#backBtn").onclick=mostrarMenu;
   const conData=almacenesConExistencia();
@@ -183,13 +202,19 @@ function renderSelectorAlmacen(){
   const grupos={};
   todos.filter(c=>c!==DIST()).forEach(c=>{ const i=dir[c]; const g=i.centro_desc||i.centro||"Otros"; (grupos[g]||=[]).push(c); });
   const nombresG=Object.keys(grupos).sort((a,b)=>a.localeCompare(b,"es"));
+  const favs=_exFavGet().filter(c=>vis.has(c));
+  const recs=_exRecientes(vis,6).filter(c=>!favs.includes(c)).slice(0,5);
   const tile=(c,delay)=>{
-    const i=dir[c]||{}, esD=c===DIST(), off=!vis.has(c);
+    const i=dir[c]||{}, esD=c===DIST(), off=!vis.has(c), esFav=favs.includes(c);
     return `<button class="ex-tile ${esD?'dist':''} ${off?'off':''}" data-alm="${c}" ${off?'aria-disabled="true" title="Aún no hay existencias de este almacén en el TOTAL cargado"':''} style="animation-delay:${delay}ms">
+      ${off?'':`<span class="fav ${esFav?'on':''}" role="button" tabindex="0" data-fav="${c}" title="${esFav?'Quitar de favoritos':'Marcar como favorito'}" aria-label="${esFav?'Quitar de favoritos':'Marcar como favorito'}">${esFav?'★':'☆'}</span>`}
       ${esD?'<span class="b">Distribuidor</span>':(off?'<span class="b">Sin datos</span>':'')}
       <span class="k">${_exEsc(c)}</span><span class="n">${_exEsc(i.desc||c)}</span></button>`;
   };
   let d=0, html="";
+  const sec=(cls,tit,sub,lista)=> lista.length? `<div class="ex-grp ${cls}"><div class="ex-grp-h">${tit} <i>${lista.length}</i>${sub?` <span class="ex-sub">· ${sub}</span>`:""}</div><div class="ex-tiles">${lista.map((c,k)=>tile(c,k*14)).join("")}</div></div>` : "";
+  html+=sec("fav-grp","★ Favoritos","toca la estrella de un almacén para quitarlo",favs);
+  html+=sec("rec-grp","Usados recientemente","",recs);
   if(vis.has(DIST())) html+=`<div class="ex-grp" data-g="Distribuidor"><div class="ex-grp-h">Distribuidor</div><div class="ex-tiles">${tile(DIST(),0)}</div></div>`;
   nombresG.forEach(g=>{
     const items=grupos[g].sort();
@@ -197,7 +222,7 @@ function renderSelectorAlmacen(){
   });
   $("#moduleView").innerHTML=`<div class="ex">
     <div class="ex-head"><h1>Existencias</h1>
-      <p>¿Qué almacén quieres consultar? · ${nData} con datos en el TOTAL cargado${sinData.length?` · ${sinData.length} sin datos todavía`:""}</p></div>
+      <p>¿Qué almacén quieres consultar? · ${nData} con datos en el TOTAL cargado${sinData.length?` · ${sinData.length} sin datos todavía`:""}${favs.length?"":" · marca ☆ para tener tus favoritos arriba"}</p></div>
     <div class="ex-search">${_exSearchSvg}<input type="search" id="almSearch" placeholder="Buscar almacén por clave, nombre o centro" autocomplete="off"></div>
     <div id="almGrid">${html}</div>
     ${sinData.length?`<div class="ex-note">Los almacenes marcados «Sin datos» están en el directorio, pero el TOTAL cargado no trae sus existencias. Se habilitan solos en cuanto el TOTAL los incluya.</div>`:""}
@@ -212,10 +237,13 @@ function renderSelectorAlmacen(){
     });
     grid.querySelectorAll(".ex-grp").forEach(g=>{ g.style.display=[...g.querySelectorAll(".ex-tile")].some(t=>t.style.display!=="none")?"":"none"; });
   };
+  const _favClick=(ev,star)=>{ ev.preventDefault(); ev.stopPropagation(); _exFavToggle(star.dataset.fav); renderSelectorAlmacen(($("#almSearch")||{}).value||""); };
+  grid.querySelectorAll(".fav").forEach(st=>{ st.onclick=ev=>_favClick(ev,st); st.onkeydown=ev=>{ if(ev.key==="Enter"||ev.key===" ") _favClick(ev,st); }; });
   grid.querySelectorAll(".ex-tile").forEach(el=>{
-    el.onclick=()=>{ if(el.classList.contains("off")) return; invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; (window.conCarga||((f)=>f()))(modInventario,"Cargando áreas",el.dataset.alm); window.scrollTo(0,0); };
+    el.onclick=()=>{ if(el.classList.contains("off")) return; _exUsoReg(el.dataset.alm); invAlmacenSel=el.dataset.alm; invSel=null; invSort={col:"exist",dir:-1}; (window.conCarga||((f)=>f()))(modInventario,"Cargando áreas",el.dataset.alm); window.scrollTo(0,0); };
   });
-  if(!/Mobi|Android/i.test(navigator.userAgent||"")) $("#almSearch").focus();
+  if(qPrev){ $("#almSearch").value=qPrev; $("#almSearch").oninput(); }
+  if(!qPrev && !/Mobi|Android/i.test(navigator.userAgent||"")) $("#almSearch").focus();
 }
 
 /* ---- Pantalla de tarjetas de área ---- */
