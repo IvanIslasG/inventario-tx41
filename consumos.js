@@ -305,3 +305,16 @@ window.consumosMensuales={nMeses,almacenes,serieMensual,periodoTxt,aplicar,const
   if(n>240) return; setTimeout(()=>esperar(n+1),500);
 })(0);
 })();
+
+/* ===== Parámetros compartidos OR / Análisis: CPM (meses) nunca mayor a los meses cargados ===== */
+(function(){
+  window.TX_PARAMS = window.TX_PARAMS || {mCPM:null, mStk:null};
+  window.txMesesCargados = function(){ try{ return (window.consumosMensuales&&consumosMensuales.doc)? consumosMensuales.doc.periodo.meses.length : 0; }catch(e){ return 0; } };
+  // Devuelve el número de meses a usar: entero >=1 y, si hay consumos mensuales, <= meses cargados.
+  window.txCpmMeses = function(n){
+    let v=Math.round(+n); if(!isFinite(v)||v<1) v=1;
+    const M=window.txMesesCargados(); return M? Math.min(v,M) : v;
+  };
+  // Stock objetivo en meses: entre 0.5 y 12.
+  window.txStkMeses = function(n){ let v=parseFloat(n); if(!isFinite(v)||v<=0) v=1.5; return Math.min(12,Math.max(0.5,v)); };
+})();

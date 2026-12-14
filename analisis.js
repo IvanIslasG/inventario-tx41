@@ -129,6 +129,23 @@ const AN_CSS = `
 .an .an-alm-card.principal .code,.an .an-alm-card.principal .name{color:#fff}
 .an .an-alm-card.principal .name{opacity:.85}
 .an .an-alm-card .tag{position:absolute;top:9px;right:10px;font-size:10px;font-weight:600;background:rgba(255,255,255,.2);color:#fff;padding:1px 8px;border-radius:99px}
+.an .an-sum{margin:6px 0 12px}
+.an .an-frase{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--an-ink)}
+.an .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.an .an-kpi{background:#fff;border:1px solid var(--an-line);border-radius:9px;padding:9px 12px;display:grid;gap:1px}
+.an .an-kpi span{font-size:11px;font-weight:600;color:var(--an-mut);text-transform:uppercase;letter-spacing:.3px}
+.an .an-kpi b{font-size:21px;font-weight:700;color:var(--an-ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.an .an-kpi i{font-style:normal;font-size:11.5px;color:var(--an-mut)}
+.an .an-kpi.r{border-left:3px solid #c0392b}.an .an-kpi.r b{color:#a12626}
+.an .an-kpi.a{border-left:3px solid #e0a526}.an .an-kpi.a b{color:#8a5a00}
+.an .an-warn{margin-top:8px;padding:8px 12px;background:#fff8e6;border:1px solid #ecc766;border-left:4px solid #e0a526;border-radius:8px;font-size:12.5px;color:#6b4a00}
+.an .an-meta{margin-top:8px;font-size:11.8px;color:var(--an-mut)}
+.an .an-sub{display:block;font-size:10.8px;color:var(--an-mut);margin-top:2px}
+.an .an-rojo{color:#a12626;font-weight:600}.an .an-ambar{color:#8a5a00;font-weight:600}
+.an .an-how{margin-top:12px;font-size:12.5px;color:var(--an-mut)}
+.an .an-how summary{cursor:pointer;font-weight:600;color:var(--an-pri)}
+.an .an-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;line-height:1.45}
+#an-cat-est{height:34px;border:1px solid #c9d4e2;border-radius:8px;padding:0 8px;background:#fff;font:inherit;font-size:13px}
 @media (max-width:700px){.an-params{margin-left:0;width:100%}.an .scroll{max-height:none}.an-hub{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.an,.an *{animation:none!important;transition:none!important}}
 `;
@@ -157,7 +174,7 @@ function modAnalisis(){
       const isCons=almsCons.includes(a.clave); const d=a.clave===DIST()?" — Distribuidor":"";
       return `<option value="${a.clave}" ${isCons?'style="font-weight:700"':''}>${a.clave} · ${a.desc}${d}${isCons?" ★":""}</option>`;}).join("")
   }</optgroup>`).join("");
-  const mStk=DB.meta?.meses_stock||1.5;
+  const mStk=(window.TX_PARAMS&&TX_PARAMS.mStk)||DB.meta?.meses_stock||1.5;
   const almsConsCombos=almsCons.map(a=>`<option value="${a}">${a} · ${anNombre(a)}</option>`).join("");
   const tieneConsumos=almsCons.length>0;
 
@@ -226,13 +243,22 @@ function modAnalisis(){
           <div id="an-cat-sugs" class="an-cat-sugs"></div>
         </div>
         <input type="search" id="an-cat-filtro" placeholder="Filtrar almacén…">
-        <label class="chk"><input type="checkbox" id="an-cat-solo"> Solo con demanda</label>
+        <select id="an-cat-est" title="Qué almacenes mostrar">
+          <option value="cons">Con consumo</option>
+          <option value="surtir">Necesitan surtido</option>
+          <option value="exc">Con excedente</option>
+          <option value="ok">En rango</option>
+          <option value="sc">Sin consumo</option>
+          <option value="todos">Todos</option>
+        </select>
         <label class="chk"><input type="checkbox" id="an-cat-rec"> Almacenes recurrentes</label>
         <button class="btn" id="an-btn-exp-cat" style="display:none">${AN_ICON.dl} Exportar</button>
       </div>
       <div id="an-cat-desc" class="an-desc" style="font-size:13px;color:var(--muted);padding:4px 2px"></div>
+      <div id="an-cat-resumen"></div>
       <div class="panel"><div class="panel-head"><h2 id="an-cat-title">Distribución por almacén</h2><span class="pill" id="an-cat-count"></span></div>
         <div class="scroll"><table id="an-tabla-cat"></table></div></div>
+      <details class="an-how" id="an-cat-how"><summary>¿Cómo se calcula este reporte?</summary><div id="an-cat-how-b"></div></details>
     </div>
     <!-- Panel POR ALMACÉN -->
     <div id="an-panel-alm" ${anTab_!=="alm"?"hidden":""}>
@@ -303,13 +329,17 @@ function modAnalisis(){
   document.getElementById("an-exp-custom")?.addEventListener("click", _exportarCustom);
   document.getElementById("an-toggle-expand")?.addEventListener("click", _toggleFijadasExpandida);
   // ---- Params ----
-  const repintarCat=()=>{ if(anCatSel) anRenderTablaCat(anSortCatCol); };
+  const repintarCat=()=>{ if(anCatSel) anRenderTablaCat(); };
   const repintarAlm=()=>{ if($("#an-alm-sel")?.value) anRenderAlm(); };
-  $("#anMStk").oninput=()=>{ repintarCat(); repintarAlm(); };
+  const _anStkSync=()=>{ const st=$("#anMStk"); if(st.value!=="" && window.TX_PARAMS) TX_PARAMS.mStk=anMStk(); repintarCat(); repintarAlm(); };
+  $("#anMStk").oninput=_anStkSync;
+  $("#anMStk").onchange=()=>{ $("#anMStk").value=anMStk(); _anStkSync(); };
   anPintarHint();
   const mc=$("#anMCPM");
   if(mc) mc.oninput=()=>{
-    const v=Math.max(1,parseInt(mc.value)||1); anNCPM=v; anPintarHint();
+    const v=(typeof txCpmMeses==="function")?txCpmMeses(mc.value):Math.max(1,parseInt(mc.value)||1);
+    if(mc.value!=="" && String(v)!==String(parseInt(mc.value))) mc.value=v;   // nunca más meses de los cargados
+    anNCPM=v; if(window.TX_PARAMS) TX_PARAMS.mCPM=v; anPintarHint();
     repintarCat(); repintarAlm();
     if(anTab_==="critico"&&anCriticoAlmSel){ anRenderCriticos(anCriticoAlmSel); }
     if(anTab_==="sustitutos"){ anRenderSustitutos(); }
@@ -356,12 +386,12 @@ function modAnalisis(){
     catInp.value=anCatSel+" — "+m.desc; catSugs.style.display="none";
     catDesc.textContent=m.desc+(m.um?" · "+m.um:""); catDesc.className="an-desc ok";
     $("#an-btn-exp-cat").style.display="inline-flex";
-    anDatosCat=[]; anRenderTablaCat(anSortCatCol);
+    anDatosCat=[]; anRenderTablaCat();
   });
   document.addEventListener("click", e=>{ if(!catSugs.contains(e.target)&&e.target!==catInp) catSugs.style.display="none"; },{once:false,capture:false});
-  $("#an-cat-filtro")?.addEventListener("input",()=>anRenderTablaCat(anSortCatCol));
-  $("#an-cat-solo")?.addEventListener("change",()=>anRenderTablaCat(anSortCatCol));
-  $("#an-cat-rec")?.addEventListener("change",()=>anRenderTablaCat(anSortCatCol));
+  $("#an-cat-filtro")?.addEventListener("input",()=>anRenderTablaCat());
+  $("#an-cat-est")?.addEventListener("change",()=>anRenderTablaCat());
+  $("#an-cat-rec")?.addEventListener("change",()=>anRenderTablaCat());
   $("#an-btn-exp-cat")?.addEventListener("click",anExportarCat);
   // ---- Buscador "Encontrar material" ----
   if(anTab_==="buscar"){
@@ -413,11 +443,12 @@ function modAnalisis(){
 // Hoy en día: D041 = 12 meses (su archivo trae 12 columnas de mes), todos los demás = 6 meses.
 let anNCPM=null, _anCC={};
 const anMesesDisp=()=> (window.consumosMensuales&&consumosMensuales.doc) ? consumosMensuales.doc.periodo.meses.length : 0;
-function anVentana(){ return Math.max(1, Math.round(anNCPM || DB.meta?.meses_cpm || 6)); }
+function anVentana(){ const n=anNCPM || (window.TX_PARAMS&&TX_PARAMS.mCPM) || DB.meta?.meses_cpm || 6; return (typeof txCpmMeses==="function")? txCpmMeses(n) : Math.max(1,Math.round(n)); }
 const anTieneMensual=alm=>!!(window.consumosMensuales&&consumosMensuales.doc&&consumosMensuales.doc.alm[alm]);
 // Con consumos mensuales, todos los almacenes usan la misma ventana (últimos N meses).
 // Sin ellos, queda el comportamiento anterior (D041 = 12 meses, resto = 6).
-function anPerAlm(alm){ return anTieneMensual(alm) ? anVentana() : (alm===DIST() ? 12 : 6); }
+// Igual que OR: el CPM siempre es consumo de la ventana ÷ meses de la ventana, para todos los almacenes.
+function anPerAlm(alm){ return anVentana(); }
 function anConsAlm(alm){
   if(!anTieneMensual(alm)) return DB.consumos?.[alm]||{};
   const doc=consumosMensuales.doc, N=anVentana(), k=alm+"|"+N+"|"+doc.actualizado;
@@ -439,71 +470,131 @@ function anPintarHint(){
     else { h.className="an-hint"; h.innerHTML=`Consumo promedio de los últimos ${N} meses · disponibles: ${M} (${consumosMensuales.periodoTxt().replace(/ \(.*/,"")})`; }
   } else { h.className="an-hint"; h.textContent="CPM: 6 meses (12 en D041), automático."; }
 }
-function anMStk(){ return Math.max(0.1,parseFloat($("#anMStk")?.value)||1.5); }
+function anMStk(){ const v=$("#anMStk")?.value; return (typeof txStkMeses==="function")? txStkMeses(v||(window.TX_PARAMS&&TX_PARAMS.mStk)||1.5) : Math.max(0.1,parseFloat(v)||1.5); }
 
-/* ---- Análisis por catálogo (distribución entre almacenes) ---- */
+/* ---- Análisis por catálogo (distribución entre almacenes) ----
+   Mismas reglas que OR: consumo = últimos N meses (consumoVentana), CPM = consumo ÷ N, N nunca mayor a los meses cargados,
+   existencia del almacén = DB.existencias, surtir = round(stock obj × CPM − existencia) sin pasar de lo que hay en D041.
+   Excedente = existencia mayor a max(3, stock obj) meses de CPM (OR usa 3 meses). */
+function anModeloCat(cat){
+  const obj=anMStk(), N=anVentana(), D=DIST();
+  const umbralExc=Math.max(3,obj);
+  const exD=(DB.existencias?.[cat]?.[D])||0;
+  const conEx=almacenesConExistencia();
+  const alms=almList().map(a=>a.clave).filter(a=>a!==D && conEx.has(a));
+  return alms.map(alm=>{
+    const cons=anCons(alm,cat), cpm=cons/N;
+    const ex=(DB.existencias?.[cat]?.[alm])||0;
+    const nec=obj*cpm, falta=Math.max(0,nec-ex);
+    const surtir=Math.max(0,Math.min(Math.round(falta),exD));
+    const mInv=cpm>0? ex/cpm : null;
+    let est;
+    if(cpm<=0) est="sc";
+    else if(ex<nec-1e-9) est=(falta>=0.5?"def":"ok");
+    else if(ex>umbralExc*cpm+1e-9) est="exc";
+    else est="ok";
+    const exceso= est==="exc" ? ex-umbralExc*cpm : 0;
+    return {alm,cons,mens:cpm,cpm,ex,nec,falta,dist:surtir,surtir,mInv,est,exceso,exD};
+  });
+}
+const AN_EST={def:["r","Necesita surtido"],ok:["v","En rango"],exc:["a","Excedente"],sc:["g","Sin consumo"]};
 function anRenderTablaCat(col){
   if(!anCatSel) return;
-  if(anSortCatCol===col) anSortCatDir=-anSortCatDir; else { anSortCatCol=col; anSortCatDir=col==="alm"?1:-1; }
-  const obj=anMStk(), cat=anCatSel, m=mat(cat);
-  const qFilt=($("#an-cat-filtro")?.value||"").toLowerCase(), soloDem=$("#an-cat-solo")?.checked, soloRec=$("#an-cat-rec")?.checked;
-  const alms=almList().map(a=>a.clave);
-  anDatosCat=alms.map(alm=>{
-    const cons=anCons(alm,cat);
-    const ex=(DB.existencias?.[cat]?.[alm])||0;
-    const per=anPerAlm(alm);
-    const mens=cons/per, nec=mens*obj, dist=Math.max(0,nec-ex);
-    const exD=(DB.existencias?.[cat]?.[DIST()])||0;
-    return {alm,cons,mens,ex,nec,dist,exD};
-  }).filter(r=>{
+  if(col!==undefined){ if(anSortCatCol===col) anSortCatDir=-anSortCatDir; else { anSortCatCol=col; anSortCatDir=col==="alm"?1:-1; } }
+  const obj=anMStk(), N=anVentana(), cat=anCatSel, m=mat(cat), D=DIST();
+  const all=anModeloCat(cat), exD=all.length?all[0].exD:((DB.existencias?.[cat]?.[D])||0);
+  const qFilt=($("#an-cat-filtro")?.value||"").toLowerCase(), fEst=$("#an-cat-est")?.value||"cons", soloRec=$("#an-cat-rec")?.checked;
+  const anFmt=(n,d=0)=>n==null||isNaN(n)?"-":Number(n).toLocaleString("es-MX",{minimumFractionDigits:d,maximumFractionDigits:d});
+  const um=m.um||"";
+  // --- resumen (siempre sobre TODOS los almacenes, sin importar el filtro de la tabla)
+  const nDef=all.filter(r=>r.est==="def"), nExc=all.filter(r=>r.est==="exc"), nOk=all.filter(r=>r.est==="ok"), nSc=all.filter(r=>r.est==="sc");
+  const totFalta=nDef.reduce((s,r)=>s+Math.round(r.falta),0), totSug=nDef.reduce((s,r)=>s+r.surtir,0), totExc=nExc.reduce((s,r)=>s+r.exceso,0);
+  const consTot=all.reduce((s,r)=>s+r.cons,0), cpmTot=all.reduce((s,r)=>s+r.cpm,0), exAlmTot=all.reduce((s,r)=>s+r.ex,0);
+  const alcanza=exD>=totFalta;
+  const periodo=(window.consumosMensuales&&consumosMensuales.doc)? consumosMensuales.periodoTxt().replace(/ \(.*/,"") : "";
+  const frase = !all.some(r=>r.cons>0)
+    ? `<b>Ningún almacén tiene consumo registrado</b> de este catálogo en los últimos ${N} meses${periodo?` (${periodo})`:""}.`
+    : nDef.length
+      ? `<b>${nDef.length} almacén${nDef.length===1?"":"es"} necesita${nDef.length===1?"":"n"} surtido</b> para llegar a ${obj} mes${obj===1?"":"es"} de consumo: faltan <b>${anFmt(totFalta)} ${um}</b>. D041 tiene <b>${anFmt(exD)}</b> → ${alcanza?"<b style=\"color:var(--ok)\">alcanza para cubrirlo</b>":`<b style="color:var(--low)">no alcanza (faltan ${anFmt(totFalta-exD)})</b>`}.`
+      : `<b>Ningún almacén necesita surtido</b> de este catálogo con un stock objetivo de ${obj} mes${obj===1?"":"es"}.`;
+  $("#an-cat-resumen").innerHTML=`<div class="an-sum">
+    <p class="an-frase">${frase}</p>
+    <div class="an-kpis">
+      <div class="an-kpi"><span>D041 disponible</span><b>${anFmt(exD)}</b><i>${um}</i></div>
+      <div class="an-kpi ${nDef.length?"r":""}"><span>Necesitan surtido</span><b>${nDef.length}</b><i>${anFmt(totFalta)} ${um} por cubrir</i></div>
+      <div class="an-kpi"><span>En rango</span><b>${nOk.length}</b><i>entre ${obj} y ${Math.max(3,obj)} meses</i></div>
+      <div class="an-kpi ${nExc.length?"a":""}"><span>Con excedente</span><b>${nExc.length}</b><i>${anFmt(totExc)} ${um} de sobra</i></div>
+      <div class="an-kpi"><span>Sin consumo</span><b>${nSc.length}</b><i>de ${all.length} almacenes</i></div>
+    </div>
+    ${(totSug>exD && exD>=0 && nDef.length)?`<div class="an-warn">Ojo: lo sugerido en la tabla suma ${anFmt(totSug)} y D041 solo tiene ${anFmt(exD)}. Cada fila respeta lo que hay en D041, pero no alcanza para todas a la vez: prioriza a los de menos meses de inventario.</div>`:""}
+    <div class="an-meta">CPM = consumo de los últimos ${N} meses${periodo?` (${periodo})`:""} ÷ ${N} · Consumo total de los almacenes: ${anFmt(consTot)} ${um} (${anFmt(cpmTot,1)} al mes) · Existencia en almacenes: ${anFmt(exAlmTot)}</div>
+  </div>`;
+  // --- filas de la tabla
+  anDatosCat=all.filter(r=>{
     if(qFilt && !(r.alm.toLowerCase().includes(qFilt)||anNombre(r.alm).toLowerCase().includes(qFilt))) return false;
-    if(soloDem && r.dist<0.5) return false;
+    if(fEst==="cons" && r.est==="sc") return false;
+    if(fEst==="surtir" && r.est!=="def") return false;
+    if(fEst==="exc" && r.est!=="exc") return false;
+    if(fEst==="ok" && r.est!=="ok") return false;
+    if(fEst==="sc" && r.est!=="sc") return false;
     if(soloRec && !((DB.directorio?.almacenes?.[r.alm])?.recurrente)) return false;
     return true;
   });
+  const val=(r,c)=> c==="mInv" ? (r.mInv==null? 1e12 : r.mInv) : (r[c]||0);
   anDatosCat.sort((a,b)=>{
     if(anSortCatCol==="alm") return a.alm.localeCompare(b.alm)*anSortCatDir;
-    const d=((a[anSortCatCol]||0)-(b[anSortCatCol]||0))*anSortCatDir;
-    return d || (b.cons-a.cons) || a.alm.localeCompare(b.alm);   // empate: primero los que sí tienen consumo
+    const d=(val(a,anSortCatCol)-val(b,anSortCatCol))*anSortCatDir;
+    return d || (b.cons-a.cons) || a.alm.localeCompare(b.alm);
   });
   const ic=c=>c===anSortCatCol?(anSortCatDir===1?" ▲":" ▼"):" ⇅";
-  const anFmt=(n,d=0)=>n==null||isNaN(n)?"-":Number(n).toLocaleString("es-MX",{minimumFractionDigits:d,maximumFractionDigits:d});
-  $("#an-cat-title").innerHTML=`${cat} · ${m.desc} <span style="color:var(--muted);font-size:13px;font-weight:400">${m.um||""}</span>`;
-  $("#an-cat-count").textContent=`${anDatosCat.length} almacenes`;
+  $("#an-cat-title").innerHTML=`${cat} · ${m.desc} <span style="color:var(--muted);font-size:13px;font-weight:400">${um}</span>`;
+  $("#an-cat-count").textContent=`${anDatosCat.length} de ${all.length} almacenes`;
   const tbl=$("#an-tabla-cat");
   tbl.innerHTML=`<thead><tr>
-    <th onclick="_anSortCat('alm')">Almacén${ic("alm")}</th>
-    <th class="r" onclick="_anSortCat('cons')">Consumo total${ic("cons")}</th>
-    <th class="r" onclick="_anSortCat('mens')">Cons. mensual${ic("mens")}</th>
-    <th class="r" onclick="_anSortCat('ex')">Existencia${ic("ex")}</th>
-    <th class="r" onclick="_anSortCat('nec')">Stock obj.(${obj.toFixed(1)}m)${ic("nec")}</th>
-    <th class="r" onclick="_anSortCat('dist')">Distribución${ic("dist")}</th>
-    <th>Estado</th><th></th>
-  </tr></thead><tbody>${anDatosCat.length? anDatosCat.map(({alm,cons,mens,ex,nec,dist})=>{
-    const nc=cons===0;
-    const badge=nc?`<span class="an-badge g">Sin consumo</span>`
-      :dist<0.5?`<span class="an-badge v">Suficiente</span>`
-      :dist<=mens?`<span class="an-badge a">Bajo</span>`
-      :`<span class="an-badge r">Déficit</span>`;
+    <th onclick="_anSortCat('alm')" title="Almacén auxiliar">Almacén${ic("alm")}</th>
+    <th class="r" onclick="_anSortCat('cons')" title="Lo que consumió en los últimos ${N} meses">Consumo ${N} m${ic("cons")}</th>
+    <th class="r" onclick="_anSortCat('cpm')" title="Consumo promedio mensual = consumo ÷ ${N}">CPM${ic("cpm")}</th>
+    <th class="r" onclick="_anSortCat('ex')" title="Existencia actual en el almacén">Existencia${ic("ex")}</th>
+    <th class="r" onclick="_anSortCat('mInv')" title="Existencia ÷ CPM: para cuántos meses alcanza lo que tiene">Meses de inv.${ic("mInv")}</th>
+    <th class="r" onclick="_anSortCat('nec')" title="CPM × ${obj} meses: lo que debería tener">Stock obj. (${obj}m)${ic("nec")}</th>
+    <th class="r" onclick="_anSortCat('surtir')" title="Lo que se le debe mandar desde D041 (redondeado y sin pasar de la existencia de D041)">Surtir desde D041${ic("surtir")}</th>
+    <th title="Situación del almacén">Estado</th><th></th>
+  </tr></thead><tbody>${anDatosCat.length? anDatosCat.map(r=>{
+    const {alm,cons,cpm,ex,nec,surtir,mInv,est,exceso}=r, sc=est==="sc";
+    const [bc,bt]=AN_EST[est];
+    const detalle= est==="exc" ? `<small class="an-sub">sobran ${anFmt(exceso)}</small>` : (est==="def" && surtir<Math.round(r.falta) ? `<small class="an-sub">faltan ${anFmt(Math.round(r.falta)-surtir)} en D041</small>` : "");
     const yaFijada=_anFijadas.some(f=>f.cat===cat&&f.alm===alm);
+    const mi = mInv==null? "—" : anFmt(mInv,1);
+    const miCls = mInv==null? "" : (est==="def"?"an-rojo":(est==="exc"?"an-ambar":""));
     return `<tr>
       <td><div class="an-alm-code">${alm}</div><div class="an-alm-name">${anNombre(alm)}</div></td>
-      <td class="r num">${nc?"—":anFmt(cons)}</td>
-      <td class="r num">${nc?"—":anFmt(mens,1)}</td>
+      <td class="r num">${sc?"—":anFmt(cons)}</td>
+      <td class="r num">${sc?"—":anFmt(cpm,1)}</td>
       <td class="r num">${anFmt(ex)}</td>
-      <td class="r num">${nc?"—":anFmt(nec,1)}</td>
-      <td class="r num" style="font-weight:700;color:${dist>0.5?"var(--low)":"var(--ok)"}">${dist>0.5?anFmt(dist,1):"—"}</td>
-      <td>${badge}</td>
+      <td class="r num ${miCls}">${mi}</td>
+      <td class="r num">${sc?"—":anFmt(nec)}</td>
+      <td class="r num" style="font-weight:700;color:${surtir>0?"var(--low)":"var(--muted)"}">${surtir>0?anFmt(surtir):"—"}</td>
+      <td><span class="an-badge ${bc}">${bt}</span>${detalle}</td>
       <td><button class="btn an-fijar" data-cat="${cat}" data-alm="${alm}"
-          data-desc="${(m.desc||"").replace(/"/g,"")}" data-um="${m.um||""}"
-          data-cons="${cons}" data-ex="${ex}" data-dist="${dist}"
+          data-desc="${(m.desc||"").replace(/"/g,"")}" data-um="${um}"
+          data-cons="${cons}" data-ex="${ex}" data-dist="${surtir}"
           style="${yaFijada?"background:var(--primary);color:#fff":""}"
           title="${yaFijada?"Ya fijada":"Fijar en tabla custom"}">${AN_ICON.pin}</button></td>
-    </tr>`;}).join(""):`<tr><td colspan="8" class="empty">Sin datos con los filtros actuales.</td></tr>`}</tbody>`;
+    </tr>`;}).join(""):`<tr><td colspan="9" class="empty">Ningún almacén coincide con el filtro actual.</td></tr>`}</tbody>`;
+  const how=$("#an-cat-how-b"); if(how) how.innerHTML=`
+    <ul>
+      <li><b>Consumo ${N} m</b>: lo que consumió el almacén en los últimos ${N} meses cargados${periodo?` (${periodo})`:""}. Es el mismo consumo que usa OR.</li>
+      <li><b>CPM</b>: consumo promedio mensual = consumo ÷ ${N}. El número de meses nunca puede ser mayor a los meses cargados (${(window.txMesesCargados&&txMesesCargados())||"—"}).</li>
+      <li><b>Meses de inv.</b>: existencia ÷ CPM. Cuántos meses le alcanza lo que tiene.</li>
+      <li><b>Stock obj.</b>: CPM × ${obj} meses (el stock objetivo que eliges arriba).</li>
+      <li><b>Surtir desde D041</b>: stock obj. − existencia, redondeado y sin pasar de lo que hay en D041. Es el mismo cálculo de OR.</li>
+      <li><b>Estado</b>: <i>Necesita surtido</i> = tiene menos que el stock obj.; <i>En rango</i> = entre el stock obj. y ${Math.max(3,obj)} meses; <i>Excedente</i> = más de ${Math.max(3,obj)} meses de CPM; <i>Sin consumo</i> = no consumió en el periodo.</li>
+      <li>D041 no aparece en la tabla porque es el almacén que surte. Solo se listan almacenes que están en el TOTAL cargado.</li>
+    </ul>`;
   tbl.querySelectorAll(".an-fijar").forEach(btn=>btn.onclick=()=>{
     const {cat,alm,desc,um,cons,ex,dist}=btn.dataset;
     _fijarFila({cat,alm,desc,um,cons:+cons,ex:+ex,dist:+dist});
-    anRenderTablaCat(anSortCatCol);
+    anRenderTablaCat();
   });
 }
 let _anFijadasExpandida=false;
@@ -685,12 +776,16 @@ function anExportarAlm(){
   ],"Distribución",`Dist_${alm}_${fechaTag()}`);
 }
 function anExportarCat(){
-  if(!anCatSel) return; const cat=anCatSel, m=mat(cat), obj=anMStk();
-  // Usar exactamente los mismos filtros y datos que anRenderTablaCat (r.mens ya viene calculado con el CPM correcto por almacén)
-  const rows=anDatosCat.map(r=>[r.alm,anNombre(r.alm),r.cons,+(r.mens.toFixed(2)),r.ex,+(r.nec.toFixed(2)),+(r.dist.toFixed(1)),r.exD]);
+  if(!anCatSel) return; const cat=anCatSel, m=mat(cat), obj=anMStk(), N=anVentana();
+  // Exactamente los datos y filtros de la tabla en pantalla
+  const nom={def:"Necesita surtido",ok:"En rango",exc:"Excedente",sc:"Sin consumo"};
+  const periodo=(window.consumosMensuales&&consumosMensuales.doc)? consumosMensuales.periodoTxt().replace(/ \(.*/,"") : "";
+  const rows=anDatosCat.map(r=>[r.alm,anNombre(r.alm),r.cons,+(r.cpm.toFixed(2)),r.ex,r.mInv==null?"":+(r.mInv.toFixed(1)),+(r.nec.toFixed(2)),r.surtir,nom[r.est],r.est==="exc"?+(r.exceso.toFixed(1)):""]);
+  const exD=(DB.existencias?.[cat]?.[DIST()])||0;
   descargarXLSX([
-    [`Catálogo: ${cat} — ${m.desc||""}`,""],[`${anCpmTxt()} | Stock obj: ${obj}m`,""],
-    [],["Almacén","Nombre","Consumo total","Cons. mensual","Existencia",`Stock obj.(${obj}m)`,"Distribución","D041 disponible"],
+    [`Catálogo: ${cat} — ${m.desc||""} (${m.um||""})`],
+    [`CPM: últimos ${N} meses${periodo?" ("+periodo+")":""} | Stock obj: ${obj} meses | D041 disponible: ${exD}`],
+    [],["Almacén","Nombre",`Consumo ${N} m`,"CPM","Existencia","Meses de inv.",`Stock obj. (${obj}m)`,"Surtir desde D041","Estado","Excedente (pzas)"],
     ...rows
   ],"Distribución",`Dist_${cat}_${fechaTag()}`);
 }

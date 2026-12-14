@@ -215,8 +215,8 @@ function _orGuardar(){
     // Guardar también almacén y parámetros
     const cfg = {
       alm:  orAlm,
-      mCPM: +$("#orMCPM")?.value || 6,
-      mStk: +$("#orMS")?.value   || 1.5,
+      mCPM: _orCpmN(),
+      mStk: _orStkN(),
       area: _orAreaSel,
     };
     localStorage.setItem(_OR_CFG_KEY, JSON.stringify(cfg));
@@ -741,11 +741,17 @@ function _modORPanel(){
   }
   // Respetar orAlm elegido en el menú; solo usar fallback si no hay ninguno
   if(!orAlm) orAlm = alms[0];
-  const m=DB.meta, mCPM=m?.meses_cpm||6, mStk=m?.meses_stock||1.5;
+  const m=DB.meta, mCPM=(typeof txCpmMeses==="function")?txCpmMeses((window.TX_PARAMS&&TX_PARAMS.mCPM)||m?.meses_cpm||6):(m?.meses_cpm||6), mStk=(window.TX_PARAMS&&TX_PARAMS.mStk)||m?.meses_stock||1.5;
 
   $("#moduleView").innerHTML = _tplPanelOR(orAlm, mCPM, mStk, _orAreaSel);
 
-  ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=()=>{_orHintMeses();pintarOR();}; el.onchange=()=>{_orHintMeses();pintarOR();}; });
+  const _orSync=()=>{
+    const c=$("#orMCPM"), st=$("#orMS");
+    if(c && c.value!==""){ const t=_orCpmN(); if(String(t)!==String(parseInt(c.value))) c.value=t; if(window.TX_PARAMS) TX_PARAMS.mCPM=t; }
+    if(st && st.value!=="" && window.TX_PARAMS) TX_PARAMS.mStk=_orStkN();
+    _orHintMeses(); pintarOR();
+  };
+  ["orMCPM","orMS"].forEach(id=>{ const el=$("#"+id); el.oninput=_orSync; el.onchange=()=>{ const t=$("#orMCPM"), s2=$("#orMS"); if(el===t) t.value=_orCpmN(); else s2.value=_orStkN(); _orSync(); }; });
   _orHintMeses();
   const orSearchEl=$("#orSearch"); if(orSearchEl){ let _orT=null; orSearchEl.oninput=()=>{ clearTimeout(_orT); _orT=setTimeout(()=>{ _actualizarNGOpts(); _orAnim=false; pintarOR(); _orAnim=true; },180); }; }
   ["orSolo","orSoloX","orExced","orSoloD041","orEstadoFiltro"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=pintarOR; });
@@ -958,9 +964,12 @@ function _orNGToggleMobile(){
 }
 
 // Parámetros de la pantalla, leídos UNA vez por cálculo (antes se leían del DOM por cada fila).
+// CPM y stock objetivo leídos de pantalla, con tope: el CPM nunca excede los meses cargados.
+function _orCpmN(){ const v=$("#orMCPM")?.value; return (typeof txCpmMeses==="function")? txCpmMeses(v||(window.TX_PARAMS&&TX_PARAMS.mCPM)||6) : Math.max(1,+v||6); }
+function _orStkN(){ const v=$("#orMS")?.value; return (typeof txStkMeses==="function")? txStkMeses(v||(window.TX_PARAMS&&TX_PARAMS.mStk)||1.5) : Math.max(0.1,+v||1.5); }
 function _orParams(orAlmParam){
   return { alm:orAlmParam||orAlm, D:DIST(),
-           mCPM:Math.max(1,+$("#orMCPM")?.value||6), mStk:Math.max(0.1,+$("#orMS")?.value||1.5) };
+           mCPM:_orCpmN(), mStk:_orStkN() };
 }
 function _orCalcFila(cat, orAlmParam, P){
   P = P || _orParams(orAlmParam);
@@ -1040,7 +1049,7 @@ function _orExportarExcedentes(){
   const rows=_orFilasExcedentes();
   const alm=orAlm, nom=almName(alm);
   if(!rows.length){ alert("No hay excedentes en "+alm+(_orAreaSel?" ("+_orAreaSel+")":"")+" con los grupos seleccionados."); return; }
-  const mCPM=Math.max(1,+$("#orMCPM")?.value||6);
+  const mCPM=_orCpmN();
   const hoy=new Date().toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"});
   const totExceso=rows.reduce((s,r)=>s+r.exceso,0);
   const enc=["Catálogo","Descripción","UM","Área","Nombre genérico","Consumo","CPM","Exist. "+alm,"Meses de inventario","Excedente (pzas)","Exist. D041"];
@@ -1282,7 +1291,7 @@ function abrirModalOR(){
   const rows=filasOR().filter(r=>r.xsurtir>0||r.calcSurtir>0.5);
   if(!rows.length){ alert("No hay catálogos para exportar (todos con X Surtir = 0)."); return; }
   const areasPresentes=[...new Set(rows.map(r=>r.area))].sort();
-  const mCPM=+$("#orMCPM")?.value||6, mStk=+$("#orMS")?.value||1.5;
+  const mCPM=_orCpmN(), mStk=_orStkN();
 
   var areasChecksHtml = "";
   for(var i=0; i<areasPresentes.length; i++){
@@ -1565,7 +1574,7 @@ function _orConfirmarSolicitud(){
 
 function _exportarORJson(rows, numReabasto, generador, areasSeleccionadas){
   const hoy=new Date().toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"});
-  const mCPM=+$("#orMCPM")?.value||6, mStk=+$("#orMS")?.value||1.5;
+  const mCPM=_orCpmN(), mStk=_orStkN();
   const areas={};
   areasSeleccionadas.forEach(a=>{ areas[a]=[]; });
   rows.forEach(r=>{ if(areas[r.area]) areas[r.area].push({cat:r.cat,desc:r.desc,um:r.um,xs:r.xsurtir,obs:r.obs}); });
@@ -1599,8 +1608,8 @@ async function _exportarORSimple(rows, numReabasto, generador, areasSeleccionada
   const hoy=new Date().toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"});
   const alm=orAlm, almNom=almName(alm);
   console.log("[OR export] orAlm:", orAlm, "rows:", rows.length, "areas:", areasSeleccionadas);
-  const mCPM=+document.getElementById("orMCPM")?.value||6;
-  const mStk=+document.getElementById("orMS")?.value||1.5;
+  const mCPM=_orCpmN();
+  const mStk=_orStkN();
   const filename=`OR_${alm}_${_orLetrasArea(rows.map(r=>r.area))}.xlsx`;
   const porArea={}; rows.forEach(r=>(porArea[r.area]||=[]).push(r));
   const wb=XLSX.utils.book_new();
@@ -1787,8 +1796,8 @@ function _mostrarResumenOR(){
 /* ---- Fallback: xlsx plano sin formato ---- */
 function _exportarORPlano(rows, numReabasto, generador, areasSeleccionadas, hoy, filename){
   const alm=orAlm, almNom=almName(alm);
-  const mCPM=+document.getElementById("orMCPM")?.value||6;
-  const mStk=+document.getElementById("orMS")?.value||1.5;
+  const mCPM=_orCpmN();
+  const mStk=_orStkN();
   const wb=XLSX.utils.book_new();
   const porArea={}; rows.forEach(r=>(porArea[r.area]||=[]).push(r));
   areasSeleccionadas.forEach(area=>{
