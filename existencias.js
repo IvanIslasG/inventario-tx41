@@ -427,7 +427,7 @@ function pintarInv(animar){
 /* ---- Exportaciones de Inventario ---- */
 function fechaTag(){ return new Date().toLocaleDateString('es-MX',{day:'2-digit',month:'2-digit',year:'numeric'}).replace(/\//g,'-'); }
 function expFilas(mats){
-  const aoa=[["Área","Catálogo","Descripción","U.M.","Ubicación","Existencia D041","Traslado","Tránsito PT","Lote"]];
+  const aoa=[["Área","Catálogo","Descripción","U.M.","Ubicación","Existencia "+(invAlmacenSel||DIST()),"Traslado","Tránsito PT","Lote"]];
   mats.forEach(m=>{
     aoa.push([m.area,m.cat,m.desc,m.um,m.ubic, m.exist===null?"":m.exist, m.tras||0, m.transitoPt||0, ""]);
     if(m.lotes && m.lotes.length){
@@ -442,13 +442,13 @@ function exportarArea(area,soloExist){
   let mats=matsArea(area); if(soloExist) mats=mats.filter(m=>m.exist!==null&&m.exist>0);
   if(!mats.length){ alert("No hay materiales para exportar en "+area); return; }
   mats.sort((a,b)=>(b.exist??-1)-(a.exist??-1));
-  descargarXLSX(expFilas(mats), (area===TODO?"Todo":area).substring(0,28), `Inventario_${area===TODO?"Todo":area.replace(/ /g,"_")}_${fechaTag()}`);
+  descargarXLSX(expFilas(mats), (area===TODO?"Todo":area).substring(0,28), `Inventario_${invAlmacenSel||DIST()}_${area===TODO?"Todo":area.replace(/ /g,"_")}_${fechaTag()}`);
 }
 // export del detalle respetando filtros actuales
 function exportarFiltrado(){
   const mats=filasInv(); if(!mats.length){ alert("No hay materiales con los filtros actuales."); return; }
   const nom=invSel===TODO?"Todo":invSel.replace(/ /g,"_");
-  descargarXLSX(expFilas(mats), (invSel===TODO?"Todo":invSel).substring(0,28), `Inventario_${nom}_${fechaTag()}`);
+  descargarXLSX(expFilas(mats), (invSel===TODO?"Todo":invSel).substring(0,28), `Inventario_${invAlmacenSel||DIST()}_${nom}_${fechaTag()}`);
 }
 
 /* ---- Modal de exportación multi-área ---- */
@@ -469,7 +469,7 @@ $("#expGo").onclick=()=>{
   if(!mats.length){ alert("No hay materiales con esos criterios."); return; }
   mats.sort((a,b)=> a.area===b.area ? (b.exist??-1)-(a.exist??-1) : a.area.localeCompare(b.area));
   const nom=sel.length===AREAS.length?"Todo":sel.join("_").substring(0,28);
-  descargarXLSX(expFilas(mats), "Inventario", `Inventario_${nom}_${fechaTag()}`);
+  descargarXLSX(expFilas(mats), "Inventario", `Inventario_${invAlmacenSel||DIST()}_${nom}_${fechaTag()}`);
   cerrarModalExp();
 };
 
@@ -521,13 +521,17 @@ function _generarImpresion(grupos, ubis){
   const ocultarLotesCeros = $("#invLotesCeros")?.checked;
   const hoy=new Date().toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
   const label=invSel===TODO?"TODO EL INVENTARIO":invSel.toUpperCase();
+  // Encabezado con el almacén que se está consultando (no siempre es el distribuidor)
+  const _alm=invAlmacenSel||DIST(), _inf=(DB.directorio.almacenes||{})[_alm]||{};
+  const _tit=_alm===DIST()?"ALMACÉN DISTRIBUIDOR "+_alm+" "+String(_inf.desc||"PUEBLA").toUpperCase():String(_alm+" "+(_inf.desc||"")).trim().toUpperCase();
+  const _esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
   const pa=$("#printArea"); pa.innerHTML="";
   ubis.forEach(u=>{
     const lista=(grupos[u]||[]).slice().sort((a,b)=>+a.cat - +b.cat); if(!lista.length) return;
     const div=document.createElement("div"); div.className="pg";
     div.innerHTML=`
       <div class="ph">
-        <div class="ph-top">TELMEX — ALMACÉN DISTRIBUIDOR D041 PUEBLA · ÁREA: ${label}</div>
+        <div class="ph-top">TELMEX — ${_esc(_tit)} · ÁREA: ${label}</div>
         <div class="ph-sub">Inventario físico · Lista de conteo</div>
         <div class="ph-ubi">Ubicación: ${u}</div>
         <div class="ph-meta">Fecha: <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u>&nbsp;&nbsp;&nbsp;Responsable: <u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></div>
@@ -562,7 +566,7 @@ function _generarImpresion(grupos, ubis){
           return base+subs;
         }).join("")}
       </tbody></table>
-      <div class="pf"><span>D041 · ${invSel===TODO?"Todo":invSel} · ${u} · ${lista.length} materiales</span><span>Generado: ${hoy}</span></div>`;
+      <div class="pf"><span>${_alm} · ${invSel===TODO?"Todo":invSel} · ${u} · ${lista.length} materiales</span><span>Generado: ${hoy}</span></div>`;
     pa.appendChild(div);
   });
   setTimeout(()=>{ window.print(); setTimeout(()=>{ pa.innerHTML=""; },800); },250);
