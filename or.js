@@ -1921,8 +1921,8 @@ function _orRepConstruir(EJ, alm, opts){
   const sRes=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
   const sDet=wb.addWorksheet("Detalle OR",{properties:{tabColor:{argb:"FFB45309"}}});
   const sAdi=wb.addWorksheet("Solicitud del almacén",{properties:{tabColor:{argb:"FFCA8A04"}},views:[{showGridLines:false}]});
+  const sFin=wb.addWorksheet("Surtido final",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
   const sFor=wb.addWorksheet("Fórmulas y fuentes",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
-  const sAre=wb.addWorksheet("Por área",{properties:{tabColor:{argb:"FF6B7280"}},views:[{showGridLines:false}]});
   const sMae=wb.addWorksheet("Maestro",{state:"hidden"});
 
   // ---------- DETALLE ----------
@@ -2133,11 +2133,12 @@ function _orRepConstruir(EJ, alm, opts){
   sec(rEj,"CÓMO USARLO EN LA REUNIÓN CON EL ALMACÉN");
   [`• «Detalle OR»: una fila por catálogo, todas las áreas (filtros en los encabezados). Las columnas «Situación» y «Por qué» explican cada decisión con sus números.`,
    `• Al iniciar la reunión, pega en la hoja «Solicitud del almacén» (desde la celda A6) las columnas Catálogo y Cantidad de la tabla que comparta el jefe del almacén. La hoja marca sola qué se puede surtir completo, parcial o nada, y por qué; en «Detalle OR» aparece lo que pidió cada catálogo.`,
+   `• Todo lo que se escriba en «Cantidad final a surtir» aparece solo en la hoja «Surtido final» (con catálogo, descripción, UM y área), lista para copiar y pegar.`,
    `• Lo que se necesite forzosamente y no alcance en ${D} se marca en la hoja «Solicitud del almacén» (columnas V a AE): «Sí», cantidad y de qué almacén(es) se consigue. El archivo valida que el almacén de origen tenga existencia y que las cantidades sumen.`,
    `• Las columnas amarillas las capturan los jefes: Observaciones, Determinación final (lista) y Cantidad final a surtir, tanto en «Detalle OR» como en «Solicitud del almacén».`,
    `• Después se sube este mismo archivo en la app (OR → 📋 Solicitud de correo): se leen las «Cantidades finales» (si no hay ninguna, lo solicitado), se comparan contra lo ya surtido y contra la existencia de ${D}, y se agrega solo la diferencia. Si hay que reducir un X Surtir, se hace a mano en la OR.`,
    `• Letra azul = dato de su fuente. Letra negra = fórmula de Excel (se audita con un clic). X Surtir, estado y observaciones son lo capturado en la OR y no se recalculan al cambiar parámetros; todo lo demás sí.`,
-   `• «Fórmulas y fuentes»: cada columna con su fórmula y de qué archivo sale, y cómo se definen los parámetros. «Por área»: totales por área.`
+   `• «Fórmulas y fuentes»: cada columna con su fórmula y de qué archivo sale, y cómo se definen los parámetros. «Surtido final»: tabla lista para copiar con lo autorizado.`
   ].forEach((t,i)=>par(rEj+1+i,t));
 
   // ---------- MAESTRO (oculta) y SOLICITUD ADICIONAL ----------
@@ -2286,28 +2287,37 @@ function _orRepConstruir(EJ, alm, opts){
   ].forEach((t,i)=>fil(rs+2+i,t));
   g.views=[{showGridLines:false,state:"frozen",ySplit:2}];
 
-  // ---------- POR ÁREA ----------
-  const a=sAre; [24,14,14,16,16,16,14,16].forEach((x,i)=>a.getColumn(i+1).width=x);
-  a.mergeCells("A1:H1"); a.getCell("A1").value=`Totales por área · ${alm} · ${nomAlm}`; a.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; a.getRow(1).height=28;
-  a.mergeCells("A2:H2"); a.getCell("A2").value="Fórmulas COUNTIFS/SUMIFS sobre la hoja «Detalle OR». Las sumas mezclan unidades de medida (piezas, metros…): úsalas solo como referencia."; a.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}};
-  ["Área","Catálogos","Con consumo","Calc. surtir > 0","Con X Surtir > 0","Total X Surtir","Con excedente","Total excedente"].forEach((t,i)=>{ const ce=a.getCell(4,i+1); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill("1E293B"); ce.alignment={wrapText:true,vertical:"middle",horizontal:i?"center":"left"}; ce.border=bord; }); a.getRow(4).height=32;
-  const areasUsadas=areasOrden.filter(x=>filas.some(o=>o.r.area===x)); filas.forEach(o=>{ if(!areasUsadas.includes(o.r.area)) areasUsadas.push(o.r.area); });
-  areasUsadas.forEach((ar,i)=>{
-    const rr=5+i, fs=filas.filter(o=>o.r.area===ar), A$=`$A${rr}`;
-    const vals=[ar,
-      fx(`COUNTIF(${rng("area")},${A$})`,fs.length),
-      fx(`COUNTIFS(${rng("area")},${A$},${rng("cons")},">0")`,fs.filter(o=>o.r.consumo>0).length),
-      fx(`COUNTIFS(${rng("area")},${A$},${rng("calc")},">0")`,fs.filter(o=>S*o.r.cpm-o.r.exAux>0).length),
-      fx(`COUNTIFS(${rng("area")},${A$},${rng("xs")},">0")`,fs.filter(o=>o.r.xsurtir>0).length),
-      fx(`SUMIFS(${rng("xs")},${rng("area")},${A$},${rng("xs")},">0")`,fs.reduce((s,o)=>s+(o.r.xsurtir>0?o.r.xsurtir:0),0)),
-      fx(`COUNTIFS(${rng("area")},${A$},${rng("exc")},">0")`,fs.filter(o=>o.r.exAux-UMB*o.r.cpm>0).length),
-      fx(`SUMIFS(${rng("exc")},${rng("area")},${A$})`,fs.reduce((s,o)=>s+Math.max(0,o.r.exAux-UMB*o.r.cpm),0))];
-    vals.forEach((v,k)=>{ const ce=a.getCell(rr,k+1); ce.value=v; ce.font={name:F,size:10.5,bold:k===0}; ce.border=bord; if(k){ ce.numFmt="#,##0"; ce.alignment={horizontal:"center"}; } });
-  });
-  { const rr=5+areasUsadas.length; a.getCell(rr,1).value="TOTAL"; a.getCell(rr,1).font={name:F,size:10.5,bold:true};
-    const tot=[filas.length,nCons,nCalc,nX,sumX,nExc,filas.reduce((s,o)=>s+Math.max(0,o.r.exAux-UMB*o.r.cpm),0)];
-    for(let k=2;k<=8;k++){ const col=a.getColumn(k).letter, ce=a.getCell(rr,k); ce.value=fx(`SUM(${col}5:${col}${rr-1})`,tot[k-2]); ce.font={name:F,size:10.5,bold:true}; ce.numFmt="#,##0"; ce.alignment={horizontal:"center"}; ce.fill=fill("E2E8F0"); ce.border=bord; }
-    a.getCell(rr,1).fill=fill("E2E8F0"); a.getCell(rr,1).border=bord; }
+  // ---------- SURTIDO FINAL (tabla lista para copiar) ----------
+  { const f=sFin, CAP=(RN-R0+1)+NSOL, F0=5, FN=F0+CAP-1, HC=C.est+1;
+    const dcol=k=>`'Detalle OR'!$${L(C[k])}$${R0}:$${L(C[k])}$${RN}`, dH=`'Detalle OR'!$${L(HC)}$${R0}:$${L(HC)}$${RN}`, sH=`${SN}$AF$${SR0}:$AF$${SRN}`;
+    // auxiliares: Detalle (columna oculta) y Solicitud (AF oculta)
+    sDet.getCell(HR,HC).value="n final (aux)"; sDet.getCell(HR,HC).font={name:F,size:8,color:{argb:"FF94A3B8"}}; sDet.getColumn(HC).hidden=true;
+    for(let r=R0;r<=RN;r++) sDet.getCell(r,HC).value=fx(`IF(N(${L(C.fin)}${r})>0,COUNT(${L(HC)}$${HR}:${L(HC)}${r-1})+1,"")`,"");
+    ad.getCell(5,32).value="n final (aux)"; ad.getCell(5,32).font={name:F,size:8,color:{argb:"FF94A3B8"}}; ad.getColumn(32).hidden=true;
+    for(let i=SR0;i<=SRN;i++) ad.getCell(i,32).value=fx(`IF($A${i}="","",IF(N($R${i})>0,IF($S${i}>0,IF(N(INDEX(${dcol("fin")},$S${i}))>0,"",COUNT(AF$5:AF${i-1})+1),COUNT(AF$5:AF${i-1})+1),""))`,"");
+    [18,40,8,16,16].forEach((x,k)=>f.getColumn(k+1).width=x);
+    f.mergeCells("A1:E1"); f.getCell("A1").value=`Surtido final · ${alm} · ${nomAlm}`; f.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; f.getRow(1).height=28;
+    f.mergeCells("A2:E2"); f.getCell("A2").value="Se llena sola con lo que se captura en «Cantidad final a surtir» (en «Detalle OR» y en «Solicitud del almacén»). Si un catálogo está en las dos hojas, vale el del Detalle. Para copiar: selecciona A4:E y pega como valores."; f.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; f.getCell("A2").alignment={wrapText:true,vertical:"top"}; f.getRow(2).height=40;
+    f.getCell("A3").value=fx(`"Catálogos con cantidad final: "&COUNT($E$${F0}:$E$${FN})`,"Catálogos con cantidad final: 0"); f.getCell("A3").font={name:F,size:10,bold:true};
+    ["Catálogo","Descripción","UM","Área","Cantidad final a surtir"].forEach((t,k)=>{ const ce=f.getCell(4,k+1); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill("1E293B"); ce.alignment={wrapText:true,vertical:"middle",horizontal:k>=2?"center":"left"}; ce.border=bord; });
+    ["Fuente","Fila","Fila maestro"].forEach((t,k)=>{ f.getCell(4,7+k).value=t; f.getCell(4,7+k).font={name:F,size:8,color:{argb:"FF94A3B8"}}; f.getColumn(7+k).hidden=true; });
+    const nD=`MAX(${dH})`, nS=`MAX(${sH})`;
+    for(let r=F0;r<=FN;r++){
+      const n=`ROWS($G$${F0}:G${r})`;
+      f.getCell(r,7).value=fx(`IF(${n}<=${nD},1,IF(${n}<=${nD}+${nS},2,""))`,"");
+      f.getCell(r,8).value=fx(`IF(G${r}="","",IF(G${r}=1,MATCH(${n},${dH},0),MATCH(${n}-${nD},${sH},0)))`,"");
+      f.getCell(r,1).value=fx(`IF(G${r}="","",IF(G${r}=1,INDEX(${dcol("cat")},H${r}),INDEX(${SN}$A$${SR0}:$A$${SRN},H${r})&""))`,"");
+      f.getCell(r,9).value=fx(`IF(A${r}="","",IFERROR(MATCH(A${r}&"",${MR("A")},0),0))`,"");
+      f.getCell(r,2).value=fx(`IF(A${r}="","",IF(I${r}=0,"No existe en el maestro",INDEX(${MR("B")},I${r})))`,"");
+      f.getCell(r,3).value=fx(`IF(A${r}="","",IF(I${r}=0,"",INDEX(${MR("C")},I${r})))`,"");
+      f.getCell(r,4).value=fx(`IF(A${r}="","",IF(I${r}=0,"",INDEX(${MR("D")},I${r})))`,"");
+      f.getCell(r,5).value=fx(`IF(G${r}="","",IF(G${r}=1,INDEX(${dcol("fin")},H${r}),INDEX(${SN}$R$${SR0}:$R$${SRN},H${r})))`,"");
+      for(let k=1;k<=5;k++){ const ce=f.getCell(r,k); ce.font={name:F,size:10}; ce.border=bord; if(k===3||k===5) ce.alignment={horizontal:"center"}; }
+      f.getCell(r,5).numFmt="#,##0";
+    }
+    f.views=[{showGridLines:false,state:"frozen",ySplit:4}];
+    f.autoFilter={from:{row:4,column:1},to:{row:4,column:5}};
+  }
 
   return {wb, info:{filas:filas.length, omitidos, M, N, S}};
 }
