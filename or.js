@@ -466,6 +466,8 @@ function consumosDisp(){ return DB.consumos ? Object.keys(DB.consumos).sort() : 
 let _orAreaSel = "";  // área seleccionada desde el menú inicial
 
 function modOR(){
+  // El CPM siempre se propone con el máximo de meses cargados (se puede bajar a mano en el panel).
+  try{ const _M=_orMesesDisp(); if(_M && window.TX_PARAMS) TX_PARAMS.mCPM=_M; }catch(e){}
   _orAreaSel = "";
   orAlm = "";
   _mostrarPaso1Alm();
@@ -970,7 +972,7 @@ function _orNGToggleMobile(){
 
 // Parámetros de la pantalla, leídos UNA vez por cálculo (antes se leían del DOM por cada fila).
 // CPM y stock objetivo leídos de pantalla, con tope: el CPM nunca excede los meses cargados.
-function _orCpmN(){ const v=$("#orMCPM")?.value; return (typeof txCpmMeses==="function")? txCpmMeses(v||(window.TX_PARAMS&&TX_PARAMS.mCPM)||6) : Math.max(1,+v||6); }
+function _orCpmN(){ const v=$("#orMCPM")?.value; return (typeof txCpmMeses==="function")? txCpmMeses(v||(window.TX_PARAMS&&TX_PARAMS.mCPM)||_orMesesDisp()||6) : Math.max(1,+v||6); }
 function _orStkN(){ const v=$("#orMS")?.value; return (typeof txStkMeses==="function")? txStkMeses(v||(window.TX_PARAMS&&TX_PARAMS.mStk)||1.5) : Math.max(0.1,+v||1.5); }
 function _orParams(orAlmParam){
   return { alm:orAlmParam||orAlm, D:DIST(),
@@ -1918,11 +1920,11 @@ function _orRepConstruir(EJ, alm, opts){
   const AZUL="0A4EA3", AZULDATO="1F4FBF", AMARILLO="FFF8D6";
   const heightFor=(txt,chars)=>Math.max(16,Math.ceil(String(txt).length/chars)*15);
   const fx=(formula,result)=> opts.sinCache? {formula} : {formula,result};
-  const sRes=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
   const sDet=wb.addWorksheet("Detalle OR",{properties:{tabColor:{argb:"FFB45309"}}});
   const sAdi=wb.addWorksheet("Solicitud del almacén",{properties:{tabColor:{argb:"FFCA8A04"}},views:[{showGridLines:false}]});
   const sFin=wb.addWorksheet("Surtido final",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
   const sFor=wb.addWorksheet("Fórmulas y fuentes",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
+  const sRes=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
   const sMae=wb.addWorksheet("Maestro",{state:"hidden"});
 
   // ---------- DETALLE ----------
