@@ -639,6 +639,9 @@ function _mostrarBienvenidaOR(almSeleccionado){
     "<p>" + orAlm + " · Telmex RNUM · " + _orEsc(almName(DIST())) + "</p></div>" +
     "<div class=\"or-lab\" style=\"margin-top:4px\">¿Qué área quieres trabajar?</div>" +
     "<div class=\"or-areas\">" + areasHtml + "</div>" +
+    "<div style=\"margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap\">" +
+    "<button class=\"or-btn\" onclick=\"_orReporteDetallado()\" title=\"No necesitas abrir ningún área\">📑 Reporte de cálculo (todas las áreas)</button>" +
+    "<span style=\"font-size:12px;color:var(--or-mut,#64748b)\">Excel para trabajar con el almacén: datos, fórmulas, fuentes y columnas para su solicitud. Incluye tus X Surtir y observaciones guardados.</span></div>" +
     "</div></div>";
 }
 
@@ -684,6 +687,7 @@ function _tplPanelOR(orAlm, mCPM, mStk, areaSel){
     Object.keys(ESTADOS_OR).map(k=>`<option value="${k}">${ESTADOS_OR[k].label}</option>`).join("") + "</select>" +
     "<span class=\"or-end\">" +
     "<button class=\"or-btn\" onclick=\"_orAbrirSolicitud()\">📋 Solicitud de correo</button>" +
+    "<button class=\"or-btn\" id=\"orExportRep\" title=\"Excel con TODAS las áreas: datos, fórmulas y fuentes de cada cálculo, con tus X Surtir y observaciones\">📑 Reporte de cálculo</button>" +
     "<button class=\"or-btn\" id=\"orExportExc\" title=\"Excel solo con los catálogos en excedente (existencia mayor a 3 meses de consumo)\">⇩ Excedentes</button>" +
     "<button class=\"or-btn pri\" id=\"orExport\">⇩ Exportar OR</button>" +
     "</span></div>" +
@@ -757,6 +761,7 @@ function _modORPanel(){
   ["orSolo","orSoloX","orExced","orSoloD041","orEstadoFiltro"].forEach(id=>{ const el=$("#"+id); if(el) el.onchange=pintarOR; });
   $("#orExport").onclick=_mostrarResumenOR;
   const bExc=$("#orExportExc"); if(bExc) bExc.onclick=_orExportarExcedentes;
+  const bRep=$("#orExportRep"); if(bRep) bRep.onclick=_orReporteDetallado;
 
   // Autocomplete nombre genérico — filtra por área activa
   function _actualizarNGOpts(){
@@ -1358,7 +1363,8 @@ function _orAbrirSolicitud(){
       <h3 style="margin:0 0 6px">📋 Solicitud de correo — ${orAlm}</h3>
       <p style="font-size:12px;color:var(--muted);margin:0 0 12px">
         Pega la tabla del correo (Ctrl+V) <b>o</b> sube el Excel que te mandaron. El sistema cruza cada
-        catálogo contra la existencia actual de D041 y te dice si se puede surtir completo, parcial o nada.</p>
+        catálogo contra la existencia actual de D041 y te dice si se puede surtir completo, parcial o nada.<br>
+        También puedes subir aquí el <b>Reporte de cálculo</b> ya trabajado en la reunión: se leen las «Cantidad final a surtir» (o, si no hay, lo solicitado).</p>
       <div id="orSolPasteArea" contenteditable="true"
         style="min-height:140px;max-height:280px;overflow:auto;border:1.5px dashed var(--line);
         border-radius:8px;padding:12px;font-size:12px" data-placeholder="Pega aquí la tabla…"></div>
@@ -1410,10 +1416,44 @@ async function _orLeerFilasXLSX(file){
   return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}).map(r=>r.map(c=>String(c==null?"":c)));
 }
 
+// Lee las solicitudes capturadas en el «Reporte de cálculo»: columna «Solicitud del almacén» de «Detalle OR» + hoja «Solicitud adicional».
+// Devuelve null si el archivo no es un reporte (para usar el lector normal).
+async function _orParesDeReporte(file){
+  const buf=await file.arrayBuffer(), wb=XLSX.read(buf,{type:"array"});
+  if(!wb.Sheets["Detalle OR"]) return null;
+  const rd=n=>wb.Sheets[n]? XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""}) : [];
+  let almRep=""; for(const r of rd("Resumen")){ if(String(r[0]).startsWith("Código del almacén")){ almRep=String(r[1]).trim(); break; } }
+  const leer=(filas,colCant)=>{
+    const out=[], h=filas.findIndex(r=>String(r[0]).trim()==="Catálogo"); if(h<0) return out;
+    const iC=filas[h].findIndex(c=>String(c).trim().startsWith(colCant)); if(iC<0) return out;
+    for(let i=h+1;i<filas.length;i++){
+      const cat=String(filas[i][0]).trim(), q=filas[i][iC];
+      if(!cat || q==="" || q==null || isNaN(+q) || +q<=0) continue;
+      out.push([cat,String(q)]);
+    }
+    return out;
+  };
+  // Prioridad: «Cantidad final a surtir» (decisión de los jefes) en Detalle y en la hoja de solicitud; si nadie capturó cantidades finales, se usa lo solicitado.
+  const unir=(...listas)=>{ const v=new Set(), r=[]; for(const l of listas) for(const p of l){ if(!v.has(p[0])){ v.add(p[0]); r.push(p); } } return r; };
+  let pares=unir(leer(rd("Detalle OR"),"Cantidad final a surtir"), leer(rd("Solicitud del almacén"),"Cantidad final a surtir"));
+  let origen="finales";
+  if(!pares.length){ pares=leer(rd("Solicitud del almacén"),"Cantidad solicitada"); origen="solicitadas"; }
+  return {pares,almRep,origen};
+}
+
 async function _orProcesarSolicitud(archivo){
   let rows=[];
   try{
     if(archivo){
+      // ¿Es el «Reporte de cálculo» ya trabajado con el almacén? Entonces se leen sus solicitudes directamente.
+      const rep=await _orParesDeReporte(archivo).catch(()=>null);
+      if(rep){
+        if(rep.almRep && rep.almRep!==orAlm && !confirm("Este reporte es de "+rep.almRep+" y la OR abierta es de "+orAlm+".\n¿Procesarlo de todos modos?")) return;
+        if(!rep.pares.length){ alert("El reporte no trae cantidades capturadas: llena «Cantidad final a surtir» (o pega la solicitud en la hoja «Solicitud del almacén»)."); return; }
+        document.getElementById("orSolModal")?.remove();
+        _orAbrirRevisionSolicitud(rep.pares);
+        return;
+      }
       rows=await _orLeerFilasXLSX(archivo);
     } else {
       const area=document.getElementById("orSolPasteArea");
@@ -1819,4 +1859,487 @@ function _exportarORPlano(rows, numReabasto, generador, areasSeleccionadas, hoy,
   if(wb.SheetNames.length) XLSX.writeFile(wb, filename||"OR.xlsx");
 }
 
+/* ════════════════════════════════════════════════════════════════════════════
+   REPORTE DE CÁLCULO DE LA OR (Excel)
+   Para negociar con los almacenes: muestra cada dato, de dónde sale y la fórmula que lo convierte en X Surtir.
+   · Todas las áreas del almacén (el cálculo es instantáneo; lo que tarda es escribir el Excel, y se hace una sola vez).
+   · Las fórmulas son fórmulas reales de Excel (se pueden auditar y cambiar los parámetros en la hoja «Resumen»).
+   · X Surtir, estado y observaciones salen tal cual están guardados en la OR (no se recalculan).
+   Usa ExcelJS (se descarga solo, igual que el generador de Excel normal) porque permite formato y fórmulas con resultado.
+   ════════════════════════════════════════════════════════════════════════════ */
+function _orRepCargarExcelJS(){
+  if(window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise((ok,ko)=>{
+    const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+    const t=setTimeout(()=>ko(new Error("el generador tardó demasiado en cargar")),30000);
+    s.onload=()=>{ clearTimeout(t); window.ExcelJS?ok(window.ExcelJS):ko(new Error("generador no disponible")); };
+    s.onerror=()=>{ clearTimeout(t); ko(new Error("no hay conexión con el generador de Excel")); };
+    document.head.appendChild(s);
+  });
+}
+const _OR_REP_MES=["","ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const _orRepMesTxt=k=>_OR_REP_MES[k%100]+" "+Math.floor(k/100);
 
+// Arma el libro completo. Devuelve {wb, info}. opts.sinCache = no guardar resultados (solo para pruebas).
+function _orRepConstruir(EJ, alm, opts){
+  opts=opts||{};
+  const P=_orParams(alm), N=P.mCPM, S=P.mStk, D=DIST(), UMB=3;
+  const doc=(window.consumosMensuales&&consumosMensuales.doc)||null;
+  const meses=doc?doc.periodo.meses.slice():[], M=meses.length;
+  const nomAlm=almName(alm), nomD=almName(D);
+  const ahora=new Date();
+  const fFecha=ahora.toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"})+" "+ahora.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"});
+  const fTotal=DB.meta?.generado ? new Date(DB.meta.generado).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"}) : "—";
+  const fCons=doc?.actualizado ? new Date(doc.actualizado).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric"}) : "—";
+  const perTxt=M? _orRepMesTxt(meses[0])+" a "+_orRepMesTxt(meses[M-1])+" ("+M+" meses)" : "sin consumos mensuales cargados";
+  const ventTxt=M? _orRepMesTxt(meses[M-N])+" a "+_orRepMesTxt(meses[M-1]) : "";
+  const r1=x=>String(Math.round(x*10)/10), r0=x=>String(Math.round(x));
+
+  // ---------- datos: todos los materiales con algo que mostrar ----------
+  const areasOrden=AREAS.concat(["Sin clasificar"]), ai=a=>{ const i=areasOrden.indexOf(a); return i<0?99:i; };
+  const filas=[]; let omitidos=0;
+  for(const cat of Object.keys(DB.materiales||{})){
+    const r=_orCalcFila(cat,alm,P), v=doc?.alm?.[alm]?.[cat], ser=v?v.slice(0,M):new Array(M).fill(0);
+    const man=_orManual[alm+"|"+cat];
+    if(!(ser.some(x=>x!==0) || r.exAux>0 || man)){ omitidos++; continue; }
+    filas.push({r,ser,man});
+  }
+  filas.sort((a,b)=> ai(a.r.area)-ai(b.r.area) || a.r.cat.localeCompare(b.r.cat));
+  // solicitudes ya procesadas en la OR (Solicitud de correo): se precargan en la hoja «Solicitud del almacén»
+  const preSol=[]; for(const k of Object.keys(_orManual||{})){ if(!k.startsWith(alm+"|")) continue; const p=_orManual[k]?.pedidoSolicitud; if(p!=null) preSol.push([k.slice(alm.length+1),p]); }
+  preSol.sort((a,b)=>a[0].localeCompare(b[0]));
+  const NSOL=300, SR0=6, SRN=SR0+NSOL-1, SN="'Solicitud del almacén'!";
+  const pedidoPorCat={}; preSol.forEach(([c,q])=>pedidoPorCat[c]=(pedidoPorCat[c]||0)+(+q||0));
+
+  const wb=new EJ.Workbook(); wb.creator="TX41 · Almacén Distribuidor Puebla"; wb.created=ahora; wb.calcProperties={fullCalcOnLoad:true};
+  const F="Calibri";
+  const fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:"FF"+c}});
+  const thin={style:"thin",color:{argb:"FFD0D7E2"}}, bord={top:thin,bottom:thin,left:thin,right:thin};
+  const AZUL="0A4EA3", AZULDATO="1F4FBF", AMARILLO="FFF8D6";
+  const heightFor=(txt,chars)=>Math.max(16,Math.ceil(String(txt).length/chars)*15);
+  const fx=(formula,result)=> opts.sinCache? {formula} : {formula,result};
+  const sRes=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
+  const sDet=wb.addWorksheet("Detalle OR",{properties:{tabColor:{argb:"FFB45309"}}});
+  const sAdi=wb.addWorksheet("Solicitud del almacén",{properties:{tabColor:{argb:"FFCA8A04"}},views:[{showGridLines:false}]});
+  const sFor=wb.addWorksheet("Fórmulas y fuentes",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
+  const sAre=wb.addWorksheet("Por área",{properties:{tabColor:{argb:"FF6B7280"}},views:[{showGridLines:false}]});
+  const sMae=wb.addWorksheet("Maestro",{state:"hidden"});
+
+  // ---------- DETALLE ----------
+  const C={}; let c=1;
+  ["cat","desc","um","area","ng"].forEach(k=>C[k]=c++);
+  const cMes0=c; c+=M;
+  ["cons","cpm","exA","exD","stk","calc","mInv","exc","sug","xs","cob","sit","why","sol","falt","obs","det","fin","est"].forEach(k=>C[k]=c++);
+  const nCols=c-1, HR=6, R0=7, RN=R0+filas.length-1;
+  const L=n=>sDet.getColumn(n).letter;
+  const mesIni=L(cMes0), mesFin=M?L(cMes0+M-1):mesIni;
+  sDet.getCell("A1").value=`Detalle de cálculo · ${alm} · ${nomAlm}`; sDet.getCell("A1").font={name:F,size:15,bold:true,color:{argb:"FF"+AZUL}};
+  sDet.getCell("A2").value=`Generado ${fFecha} · Existencias: TOTAL del ${fTotal} · Consumos: ${perTxt} · CPM con ${N} mes${N===1?"":"es"}${ventTxt?" ("+ventTxt+")":""} · Stock objetivo ${S} meses · ${filas.length} catálogos`;
+  sDet.getCell("A2").font={name:F,size:10,color:{argb:"FF475569"}};
+  sDet.getCell("A3").value="Letra azul = dato de su fuente · letra negra = fórmula de Excel · Columnas amarillas = se llenan en la reunión con el almacén · Los parámetros se cambian en «Resumen» y todo se recalcula.";
+  sDet.getCell("A3").font={name:F,size:10,italic:true,color:{argb:"FF475569"}};
+  const bandas=[
+    [C.cat,C.ng,"IDENTIFICACIÓN","475569"],
+    ...(M?[[cMes0,cMes0+M-1,"1 · CONSUMO MENSUAL de "+alm+"  ·  Fuente: consumos_mensuales.json","0F766E"]]:[]),
+    [C.cons,C.cpm,"2 · CPM","0A4EA3"],
+    [C.exA,C.exD,"3 · EXISTENCIAS (TOTAL)","15803D"],
+    [C.stk,C.exc,"4 · CÁLCULO Y EXCEDENTE","0A4EA3"],
+    [C.sug,C.why,"5 · DECISIÓN DE "+D+" Y POR QUÉ","B45309"],
+    [C.sol,C.falt,"6 · LO QUE PIDE EL ALMACÉN","0F766E"],
+    [C.obs,C.fin,"7 · DETERMINACIÓN FINAL (la capturan los jefes)","A16207"],
+    [C.est,C.est,"8 · OR","475569"]
+  ];
+  for(const [a,b,t,col] of bandas){
+    if(b>a) sDet.mergeCells(4,a,4,b);
+    const ce=sDet.getCell(4,a); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill(col); ce.alignment={vertical:"middle",horizontal:"left",indent:1};
+    for(let k=a;k<=b;k++) sDet.getCell(4,k).fill=fill(col);
+  }
+  sDet.getRow(4).height=22;
+  // fila 5: ¿mes en ventana? + explicación breve de cada columna
+  const expl={ng:"¿Mes en la ventana? →",
+    cons:"Suma de los meses «Sí»", cpm:"Consumo ÷ N", exA:"Dato del TOTAL", exD:"Dato del TOTAL",
+    stk:"Meses de stock × CPM", calc:"Stock obj. − Existencia", mInv:"Existencia ÷ CPM", exc:"Existencia − 3 × CPM",
+    sug:"Propuesta de la regla", xs:"Lo que se surte", cob:"(Exist. + X Surtir) ÷ CPM", sit:"Resultado", why:"Explicación para el almacén",
+    sol:"Viene de la hoja «Solicitud del almacén»", falt:"Pedido − X Surtir", obs:"Se escribe aquí", det:"Se elige de la lista", fin:"Pzas que se autorizan", est:"Estado en la OR"};
+  for(const k in expl){ const ce=sDet.getCell(5,C[k]); ce.value=expl[k]; ce.font={name:F,size:8.5,italic:true,color:{argb:"FF475569"}}; ce.alignment={wrapText:true,vertical:"middle",horizontal:k==="ng"?"right":"left"}; ce.fill=fill(["obs","det","fin"].includes(k)?"FEF3C7":"F1F5F9"); }
+  for(let k=1;k<=C.ng;k++){ if(!sDet.getCell(5,k).value) sDet.getCell(5,k).fill=fill("F1F5F9"); }
+  for(let i=0;i<M;i++){
+    const col=cMes0+i, ce=sDet.getCell(5,col), en=(i>=M-N);
+    ce.value=fx(`IF(COLUMN()-COLUMN($${mesIni}$${HR})+1>MesesCargados-MesesCPM,"Sí","—")`, en?"Sí":"—");
+    ce.font={name:F,size:10,bold:true,color:{argb:"FF0F766E"}}; ce.alignment={horizontal:"center",vertical:"middle"}; ce.fill=fill("E6F4F1");
+  }
+  sDet.getRow(5).height=28;
+  // encabezados
+  const enc={cat:"Catálogo",desc:"Descripción",um:"UM",area:"Área",ng:"Nombre genérico",
+    exA:"Existencia "+alm,exD:"Existencia "+D,stk:"Stock objetivo (pzas)",calc:"Calc. surtir",mInv:"Meses de inventario",exc:"Excedente (pzas)",
+    sug:"Sugerido automático (desde "+D+")",xs:"X SURTIR",cob:"Meses de cobertura con X Surtir",sit:"Situación",why:"Por qué",
+    sol:"Pidió el almacén (pzas)",falt:"Faltante vs X Surtir",obs:"Observaciones",det:"Determinación final",fin:"Cantidad final a surtir",est:"Estado en la OR"};
+  for(const k in enc) sDet.getCell(HR,C[k]).value=enc[k];
+  sDet.getCell(HR,C.cons).value=fx('"Consumo últimos "&MesesCPM&" meses"',"Consumo últimos "+N+" meses");
+  sDet.getCell(HR,C.cpm).value="CPM (consumo mensual promedio)";
+  for(let i=0;i<M;i++) sDet.getCell(HR,cMes0+i).value=_orRepMesTxt(meses[i]);
+  for(let k=1;k<=nCols;k++){ const ce=sDet.getCell(HR,k); ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill(k>=C.obs&&k<=C.fin?"A16207":"1E293B"); ce.alignment={wrapText:true,vertical:"middle",horizontal:k<=C.ng?"left":"center"}; ce.border=bord; }
+  sDet.getRow(HR).height=44;
+  const nota=(k,t)=>{ sDet.getCell(HR,C[k]).note={texts:[{text:t,font:{size:9}}],margins:{insetmode:"custom",inset:[0.1,0.1,0.1,0.1]}}; };
+  nota("cons","Lo que consumió el almacén en los últimos N meses: suma de los meses marcados «Sí» en la fila 5. Si el neto fuera negativo (reversas mayores a salidas) se toma 0.");
+  nota("calc","Calc. surtir = Stock objetivo − Existencia del almacén. Positivo = le falta; negativo = le sobra.");
+  nota("sug","Propuesta de la regla automática. Solo aplica a catálogos SIN SUSTITUTO: redondea Calc. surtir y no pasa de la existencia de "+D+". Con sustitutos, la propuesta es 0 y la decisión es manual.");
+  nota("xs","Lo que realmente se va a surtir: la propuesta de la regla, salvo que el equipo la haya editado en la OR.");
+  nota("sol","Suma de lo que el almacén pidió para este catálogo en la hoja «Solicitud del almacén». Se llena sola.");
+  nota("det","Decisión final de los jefes para este catálogo (lista desplegable).");
+  nota("fin","Piezas que finalmente se autorizan. Esta columna es la que se sube a la app (OR → Solicitud de correo).");
+
+  // filas
+  const catSit=(r,xs,sug)=>{ const calc=S*r.cpm-r.exAux, exceso=Math.max(0,r.exAux-UMB*r.cpm);
+    if(xs>0) return xs>=Math.round(calc)?"Se surte completo":"Surtido parcial";
+    if(Math.round(calc)<=0){ if(r.cpm===0) return r.exAux>0?"Sin consumo: existencia sin movimiento":"Sin consumo"; return exceso>0?"Excedente: tiene más de "+UMB+" meses":"Cubierto: tiene suficiente"; }
+    if(r.ng!=="SIN SUSTITUTO") return "Con sustitutos: se define aparte";
+    return r.exD<=0?"No hay existencia en "+D:"No se surte (decisión del equipo)"; };
+  filas.forEach((o,ix)=>{
+    const r=o.r, i=R0+ix, row=sDet.getRow(i);
+    const A=k=>L(C[k])+i;
+    const calc=S*r.cpm-r.exAux, sug=r.ng==="SIN SUSTITUTO"?Math.max(0,Math.min(Math.round(calc),r.exD)):0;
+    const xs=r.xsurtir, stk=S*r.cpm, exceso=Math.max(0,r.exAux-UMB*r.cpm), sol=o.man?.pedidoSolicitud;
+    const sit=catSit(r,xs,sug), rc=Math.round(calc);
+    let why;
+    if(r.cpm===0) why=r.exAux>0?"Sin consumo en la ventana; tiene "+r.exAux+" sin movimiento.":"Sin consumo ni existencia.";
+    else { why="Consume "+r1(r.cpm)+" al mes; para "+S+" meses necesita "+r0(stk)+" y tiene "+r.exAux+".";
+      if(xs>0) why+=" Faltan "+Math.max(0,rc)+"; se surten "+xs+(xs<rc?" (en "+D+" hay "+r.exD+")":"")+".";
+      else if(Math.round(calc)<=0) why+=" Le alcanza para "+r1(r.exAux/r.cpm)+" meses"+(exceso>0?" (excedente de "+r0(exceso)+")":"")+".";
+      else if(r.ng!=="SIN SUSTITUTO") why+=" Tiene sustitutos ("+r.ng+"): se define según el grupo.";
+      else if(r.exD<=0) why+=" Faltan "+r0(calc)+" pero en "+D+" no hay existencia.";
+      else why+=" Faltan "+r0(calc)+"; no se surte por decisión del equipo."; }
+    row.getCell(C.cat).value=r.cat; row.getCell(C.desc).value=r.desc||""; row.getCell(C.um).value=r.um||""; row.getCell(C.area).value=r.area; row.getCell(C.ng).value=r.ng;
+    for(let k=0;k<M;k++) row.getCell(cMes0+k).value=o.ser[k]||0;
+    row.getCell(C.cons).value= M? fx(`MAX(0,SUMPRODUCT(--($${mesIni}$5:$${mesFin}$5="Sí"),${mesIni}${i}:${mesFin}${i}))`, r.consumo) : r.consumo;
+    row.getCell(C.cpm).value=fx(`${A("cons")}/MesesCPM`, r.cpm);
+    row.getCell(C.exA).value=r.exAux; row.getCell(C.exD).value=r.exD;
+    row.getCell(C.stk).value=fx(`MesesStock*${A("cpm")}`, stk);
+    row.getCell(C.calc).value=fx(`${A("stk")}-${A("exA")}`, calc);
+    row.getCell(C.mInv).value=fx(`IF(${A("cpm")}>0,${A("exA")}/${A("cpm")},"S/C")`, r.cpm>0? r.exAux/r.cpm : "S/C");
+    row.getCell(C.exc).value=fx(`MAX(0,${A("exA")}-UmbralExcedente*${A("cpm")})`, exceso);
+    row.getCell(C.sug).value=fx(`IF(${A("ng")}="SIN SUSTITUTO",MAX(0,MIN(ROUND(${A("calc")},0),${A("exD")})),0)`, sug);
+    row.getCell(C.xs).value=xs;
+    row.getCell(C.cob).value=fx(`IF(${A("cpm")}>0,(${A("exA")}+${A("xs")})/${A("cpm")},"S/C")`, r.cpm>0?(r.exAux+xs)/r.cpm:"S/C");
+    row.getCell(C.sit).value=fx(`IF(${A("xs")}>0,IF(${A("xs")}>=ROUND(${A("calc")},0),"Se surte completo","Surtido parcial"),IF(ROUND(${A("calc")},0)<=0,IF(${A("cpm")}=0,IF(${A("exA")}>0,"Sin consumo: existencia sin movimiento","Sin consumo"),IF(${A("exc")}>0,"Excedente: tiene más de "&UmbralExcedente&" meses","Cubierto: tiene suficiente")),IF(${A("ng")}<>"SIN SUSTITUTO","Con sustitutos: se define aparte",IF(${A("exD")}<=0,"No hay existencia en ${D}","No se surte (decisión del equipo)"))))`, sit);
+    const pre=`"Consume "&ROUND(${A("cpm")},1)&" al mes; para "&MesesStock&" meses necesita "&ROUND(${A("stk")},0)&" y tiene "&${A("exA")}&"."`;
+    row.getCell(C.why).value=fx(`IF(${A("cpm")}=0,IF(${A("exA")}>0,"Sin consumo en la ventana; tiene "&${A("exA")}&" sin movimiento.","Sin consumo ni existencia."),${pre}&IF(${A("xs")}>0," Faltan "&MAX(0,ROUND(${A("calc")},0))&"; se surten "&${A("xs")}&IF(${A("xs")}<ROUND(${A("calc")},0)," (en ${D} hay "&${A("exD")}&")","")&".",IF(ROUND(${A("calc")},0)<=0," Le alcanza para "&ROUND(${A("mInv")},1)&" meses"&IF(${A("exc")}>0," (excedente de "&ROUND(${A("exc")},0)&")","")&".",IF(${A("ng")}<>"SIN SUSTITUTO"," Tiene sustitutos ("&${A("ng")}&"): se define según el grupo.",IF(${A("exD")}<=0," Faltan "&ROUND(${A("calc")},0)&" pero en ${D} no hay existencia."," Faltan "&ROUND(${A("calc")},0)&"; no se surte por decisión del equipo.")))))`, why);
+    const pcat=pedidoPorCat[r.cat]||0;
+    row.getCell(C.sol).value=fx(`SUMIF(${SN}$A$${SR0}:$A$${SRN},${A("cat")}&"",${SN}$U$${SR0}:$U$${SRN})`, pcat);
+    row.getCell(C.falt).value=fx(`IF(${A("sol")}=0,"",MAX(0,${A("sol")}-${A("xs")}))`, pcat>0?Math.max(0,pcat-xs):"");
+    row.getCell(C.est).value=(ESTADOS_OR[r.estado]||{}).label||r.estado;
+    row.getCell(C.obs).value=r.obs||"";
+    // formato
+    for(let k=1;k<=nCols;k++){ const ce=row.getCell(k); ce.font={name:F,size:10}; ce.border=bord; }
+    const azul=k=>{ row.getCell(k).font={name:F,size:10,color:{argb:"FF"+AZULDATO}}; };
+    [C.cat,C.desc,C.um,C.area,C.ng,C.exA,C.exD,C.xs,C.est,C.obs,C.det,C.fin].forEach(azul); for(let k=0;k<M;k++) azul(cMes0+k);
+    for(let k=0;k<M;k++) row.getCell(cMes0+k).numFmt="#,##0;[Red]-#,##0";
+    [C.cons,C.exA,C.exD,C.sug,C.xs,C.sol,C.falt,C.fin].forEach(k=>row.getCell(k).numFmt="#,##0");
+    row.getCell(C.cpm).numFmt="#,##0.00"; row.getCell(C.stk).numFmt="#,##0.0"; row.getCell(C.calc).numFmt="#,##0.0;[Red]-#,##0.0"; row.getCell(C.exc).numFmt="#,##0.0"; row.getCell(C.mInv).numFmt="0.0"; row.getCell(C.cob).numFmt="0.0";
+    [C.um,C.est,C.det].forEach(k=>row.getCell(k).alignment={horizontal:"center"});
+    [C.mInv,C.cob].forEach(k=>row.getCell(k).alignment={horizontal:"right"});
+    row.getCell(C.xs).font={name:F,size:10,bold:true,color:{argb:"FF"+AZULDATO}};
+    if(xs>0) row.getCell(C.xs).fill=fill("DDF3E4");
+    if(exceso>0) row.getCell(C.exc).fill=fill("FDEBC8");
+    [C.obs,C.det,C.fin].forEach(k=>row.getCell(k).fill=fill(AMARILLO));
+  });
+  const widths={cat:11,desc:36,um:6,area:14,ng:20,cons:13,cpm:13,exA:12,exD:12,stk:12,calc:11,mInv:11,exc:12,sug:16,xs:11,cob:13,sit:30,why:70,sol:13,falt:12,obs:34,det:24,fin:13,est:12};
+  for(const k in widths) sDet.getColumn(C[k]).width=widths[k]; for(let k=0;k<M;k++) sDet.getColumn(cMes0+k).width=9.5;
+  sDet.views=[{state:"frozen",xSplit:2,ySplit:HR,topLeftCell:"C"+R0,activeCell:"C"+R0}];
+  if(filas.length){
+    sDet.autoFilter={from:{row:HR,column:1},to:{row:RN,column:nCols}};
+    const sitRef=`${L(C.sit)}${R0}:${L(C.sit)}${RN}`, bg=c=>({fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
+    sDet.addConditionalFormatting({ref:sitRef,rules:[
+      {type:"containsText",operator:"containsText",text:"Se surte",style:bg("DDF3E4"),priority:1},
+      {type:"containsText",operator:"containsText",text:"parcial",style:bg("FDEBC8"),priority:2},
+      {type:"containsText",operator:"containsText",text:"No hay existencia",style:bg("FBD5D5"),priority:3},
+      {type:"containsText",operator:"containsText",text:"Con sustitutos",style:bg("E0E7FF"),priority:4},
+      {type:"containsText",operator:"containsText",text:"Excedente",style:bg("FDEBC8"),priority:5}]});
+    for(let i=R0;i<=RN;i++){
+      sDet.getCell(i,C.det).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Compra / reposición"']};
+      sDet.getCell(i,C.fin).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad final",error:"Escribe un número de piezas (0 o más)."};
+    }
+  }
+  sDet.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:`${HR}:${HR}`};
+  const rng=k=>`'Detalle OR'!$${L(C[k])}$${R0}:$${L(C[k])}$${Math.max(RN,R0)}`;
+
+  // ---------- RESUMEN ----------
+  const w=sRes; w.getColumn(1).width=46; w.getColumn(2).width=18; w.getColumn(3).width=78;
+  const put=(r,a,b,cc)=>{ const x=w.getRow(r); if(a!=null) x.getCell(1).value=a; if(b!==undefined&&b!==null) x.getCell(2).value=b; if(cc!=null) x.getCell(3).value=cc; return x; };
+  const sec=(r,t)=>{ w.mergeCells(r,1,r,3); const ce=w.getCell(r,1); ce.value=t; ce.font={name:F,size:11,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill("0A4EA3"); ce.alignment={vertical:"middle",indent:1}; w.getRow(r).height=22; };
+  const par=(r,t,bold)=>{ w.mergeCells(r,1,r,3); const ce=w.getCell(r,1); ce.value=t; ce.font={name:F,size:10.5,bold:!!bold,color:{argb:"FF1E293B"}}; ce.alignment={wrapText:true,vertical:"top"}; w.getRow(r).height=heightFor(t,128); };
+  w.mergeCells("A1:C1"); w.getCell("A1").value="Reporte de cálculo de la Orden de Reabasto"; w.getCell("A1").font={name:F,size:18,bold:true,color:{argb:"FF"+AZUL}}; w.getRow(1).height=30;
+  w.mergeCells("A2:C2"); w.getCell("A2").value=`${alm} · ${nomAlm}   ←   surte ${D} · ${nomD}`; w.getCell("A2").font={name:F,size:13,bold:true,color:{argb:"FF1E293B"}};
+  w.mergeCells("A3:C3"); w.getCell("A3").value=`Generado: ${fFecha}  ·  Existencias: archivo TOTAL del ${fTotal}  ·  Consumos: ${perTxt}, actualizados el ${fCons}`; w.getCell("A3").font={name:F,size:10,color:{argb:"FF475569"}};
+  sec(5,"PARÁMETROS  (las celdas en azul se pueden cambiar; el Detalle se recalcula solo)");
+  const parm=[[6,"Meses de consumo para el CPM (N)",N,"Nombre en las fórmulas: MesesCPM. Se promedian los últimos N meses cargados (máximo "+(M||"los cargados")+")."+(ventTxt?" Ventana actual: "+ventTxt+".":"")],
+              [7,"Meses de stock objetivo",S,"Nombre en las fórmulas: MesesStock. Cuántos meses de consumo debería tener el almacén (entre 0.5 y 12)."],
+              [8,"Umbral de excedente (meses)",UMB,"Nombre en las fórmulas: UmbralExcedente. Existencia por encima de este número de meses de consumo = excedente."],
+              [9,"Meses de consumo cargados",M,"Nombre en las fórmulas: MesesCargados. Periodo: "+perTxt+". Dato; no cambiar."],
+              [10,"Almacén que surte",D,nomD],
+              [11,"Código del almacén de este reporte",alm,"No modificar: la app lo usa para comprobar que este archivo corresponde a la OR correcta."]];
+  for(const [r,a,b,cc] of parm){ const x=put(r,a,b,cc); x.getCell(1).font={name:F,size:10.5,bold:true}; x.getCell(2).font={name:F,size:11,bold:true,color:{argb:"FF"+(r<=8?AZULDATO:"1E293B")}}; x.getCell(2).alignment={horizontal:"center"}; x.getCell(2).border=bord; if(r<=8) x.getCell(2).fill=fill("EAF1FB"); x.getCell(3).font={name:F,size:10,color:{argb:"FF475569"}}; x.getCell(3).alignment={wrapText:true,vertical:"top"}; x.height=heightFor(cc,92); }
+  wb.definedNames.add("'Resumen'!$B$6","MesesCPM"); wb.definedNames.add("'Resumen'!$B$7","MesesStock"); wb.definedNames.add("'Resumen'!$B$8","UmbralExcedente"); wb.definedNames.add("'Resumen'!$B$9","MesesCargados");
+  if(M) w.getCell("B6").dataValidation={type:"whole",operator:"between",formula1:1,formula2:M,allowBlank:false,showErrorMessage:true,errorTitle:"Meses de CPM",error:"Debe ser un entero entre 1 y "+M+" (los meses cargados)."};
+  w.getCell("B7").dataValidation={type:"decimal",operator:"between",formula1:0.5,formula2:12,allowBlank:false,showErrorMessage:true,errorTitle:"Stock objetivo",error:"Debe estar entre 0.5 y 12 meses."};
+  w.getCell("B8").dataValidation={type:"decimal",operator:"between",formula1:0.5,formula2:24,allowBlank:false,showErrorMessage:true,errorTitle:"Umbral",error:"Debe estar entre 0.5 y 24 meses."};
+
+  sec(13,"RESULTADO DE ESTA OR  (fórmulas sobre la hoja «Detalle OR»)");
+  const nLin=preSol.length;
+  const nCons=filas.filter(o=>o.r.consumo>0).length, nCalc=filas.filter(o=>S*o.r.cpm-o.r.exAux>0).length, nX=filas.filter(o=>o.r.xsurtir>0).length, nExc=filas.filter(o=>o.r.exAux-UMB*o.r.cpm>0).length, nSol=filas.filter(o=>o.man&&o.man.pedidoSolicitud!=null).length;
+  const sumX=filas.reduce((s,o)=>s+(o.r.xsurtir>0?o.r.xsurtir:0),0);
+  const res=[[14,"Catálogos incluidos en el reporte",fx(`COUNTA(${rng("cat")})`,filas.length),"Materiales con consumo, existencia en "+alm+" o captura en la OR."],
+             [15,"Con consumo en la ventana",fx(`COUNTIF(${rng("cons")},">0")`,nCons),"Consumo de los últimos N meses mayor a 0."],
+             [16,"Con Calc. surtir mayor a 0",fx(`COUNTIF(${rng("calc")},">0")`,nCalc),"Les falta existencia para llegar al stock objetivo."],
+             [17,"Con X Surtir mayor a 0",fx(`COUNTIF(${rng("xs")},">0")`,nX),"Catálogos que se van a surtir."],
+             [18,"Total X Surtir (piezas)",fx(`SUMIF(${rng("xs")},">0")`,sumX),"Suma de unidades de medida distintas (piezas, metros…); úsala solo como referencia."],
+             [19,"Catálogos con excedente",fx(`COUNTIF(${rng("exc")},">0")`,nExc),"Existencia mayor a "+UMB+" meses de consumo."],
+             [20,"Líneas en «Solicitud del almacén»",fx(`COUNTA(${SN}$A$${SR0}:$A$${SRN})`,nLin),"Catálogos que pidió el almacén (hoja «Solicitud del almacén»)."],
+             [21,"Determinaciones finales capturadas",fx(`COUNTA(${rng("det")})+COUNTA(${SN}$Q$${SR0}:$Q$${SRN})`,0),"Filas con una determinación final elegida por los jefes (en «Detalle OR» y en «Solicitud del almacén»)."],
+             [22,"Materiales del maestro omitidos del Detalle",omitidos,"Sin consumo, sin existencia en "+alm+" y sin captura: no tienen ningún dato que calcular. Si el almacén pide alguno, se ve igual en «Solicitud del almacén»."]];
+  for(const [r,a,b,cc] of res){ const x=put(r,a,b,cc); x.getCell(1).font={name:F,size:10.5,bold:true}; x.getCell(2).font={name:F,size:11,bold:true}; x.getCell(2).numFmt="#,##0"; x.getCell(2).alignment={horizontal:"center"}; x.getCell(2).border=bord; x.getCell(3).font={name:F,size:10,color:{argb:"FF475569"}}; x.getCell(3).alignment={wrapText:true,vertical:"top"}; x.height=heightFor(cc,92); }
+
+  sec(24,"CÓMO SE LLEGA AL X SURTIR  (paso a paso)");
+  const pasos=[
+    `1. CONSUMO. Del archivo de consumos mensuales se toma el consumo neto de ${alm} en cada mes (salidas de las clases de movimiento ${(doc?.clases||["201","202","221","222","281","282"]).join(", ")} menos sus reversas). Solo cuentan los últimos N meses (la «ventana»); ahora N = ${N}${ventTxt?" ("+ventTxt+")":""}. Esa suma es la columna «Consumo últimos N meses».`,
+    `2. CPM (consumo promedio mensual) = consumo de la ventana ÷ N.`,
+    `3. STOCK OBJETIVO = meses de stock (${S}) × CPM. Es la cantidad que debería tener el almacén.`,
+    `4. CALC. SURTIR = stock objetivo − existencia del almacén en el TOTAL. Positivo = le falta; negativo = le sobra.`,
+    `5. SUGERIDO AUTOMÁTICO. Es lo que propone la regla de la OR, solo para catálogos SIN SUSTITUTO (sin otro catálogo del mismo Nombre Genérico): se redondea el Calc. surtir y no puede pasar de lo que hay en ${D}. Si tiene sustitutos, la propuesta es 0 y la decisión es manual.`,
+    `6. X SURTIR = lo que finalmente se surte: la propuesta de la regla, salvo que el equipo la haya editado en la OR. Aquí se muestra tal como está guardado.`,
+    `7. SITUACIÓN Y POR QUÉ. Cada fila explica con sus números por qué se surte, se surte parcial o no se surte (sin existencia en ${D}, tiene sustitutos, ya tiene suficiente, excedente…).`,
+    `8. EXCEDENTE = existencia − ${UMB} × CPM (si es positivo). Sin consumo, toda la existencia es excedente. Sirve para negociar qué devolver o dejar de enviar.`
+  ];
+  pasos.forEach((t,i)=>par(25+i,t));
+  const ej=filas.filter(o=>o.r.xsurtir>0&&o.r.consumo>0).sort((a,b)=>b.r.consumo-a.r.consumo)[0];
+  let rEj=25+pasos.length+1;
+  sec(rEj,"EJEMPLO CON DATOS REALES DE ESTA OR");
+  if(ej){
+    const r=ej.r, f=n=>(Math.round(n*100)/100).toLocaleString("es-MX"), win=ej.ser.slice(M-N), stk=S*r.cpm;
+    const filaEj=R0+filas.indexOf(ej);
+    const lineas=[
+      `Catálogo ${r.cat} · ${r.desc} (${r.um||"—"}) · Área ${r.area} · Nombre genérico ${r.ng}   → fila ${filaEj} de «Detalle OR»`,
+      `Consumo mensual en la ventana (${ventTxt||"—"}): ${win.map(x=>f(x)).join(" + ")} = ${f(r.consumo)}`,
+      `CPM = ${f(r.consumo)} ÷ ${N} = ${f(r.cpm)} por mes`,
+      `Stock objetivo = ${S} × ${f(r.cpm)} = ${f(stk)}`,
+      `Existencia en ${alm} = ${f(r.exAux)}  →  Calc. surtir = ${f(stk)} − ${f(r.exAux)} = ${f(stk-r.exAux)}`,
+      `Existencia en ${D} = ${f(r.exD)}  →  Sugerido = ${r.ng==="SIN SUSTITUTO"? `MAX(0; MIN(${Math.round(stk-r.exAux)}; ${f(r.exD)})) = ${f(Math.max(0,Math.min(Math.round(stk-r.exAux),r.exD)))}` : "0 (tiene sustitutos: decisión manual)"}`,
+      `X Surtir = ${f(r.xsurtir)}${r.obs?` · Observación del equipo: ${r.obs}`:""}`
+    ];
+    lineas.forEach((t,i)=>{ par(rEj+1+i,t,i===0); });
+    rEj+=lineas.length+1;
+  } else { par(rEj+1,"No hay catálogos con consumo y X Surtir mayor a 0 para mostrar un ejemplo."); rEj+=2; }
+  rEj+=1;
+  sec(rEj,"CÓMO USARLO EN LA REUNIÓN CON EL ALMACÉN");
+  [`• «Detalle OR»: una fila por catálogo, todas las áreas (filtros en los encabezados). Las columnas «Situación» y «Por qué» explican cada decisión con sus números.`,
+   `• Al iniciar la reunión, pega en la hoja «Solicitud del almacén» (desde la celda A6) las columnas Catálogo y Cantidad de la tabla que comparta el jefe del almacén. La hoja marca sola qué se puede surtir completo, parcial o nada, y por qué; en «Detalle OR» aparece lo que pidió cada catálogo.`,
+   `• Lo que se necesite forzosamente y no alcance en ${D} se marca en la hoja «Solicitud del almacén» (columnas V a AE): «Sí», cantidad y de qué almacén(es) se consigue. El archivo valida que el almacén de origen tenga existencia y que las cantidades sumen.`,
+   `• Las columnas amarillas las capturan los jefes: Observaciones, Determinación final (lista) y Cantidad final a surtir, tanto en «Detalle OR» como en «Solicitud del almacén».`,
+   `• Después se sube este mismo archivo en la app (OR → 📋 Solicitud de correo): se leen las «Cantidades finales» (si no hay ninguna, lo solicitado), se comparan contra lo ya surtido y contra la existencia de ${D}, y se agrega solo la diferencia. Si hay que reducir un X Surtir, se hace a mano en la OR.`,
+   `• Letra azul = dato de su fuente. Letra negra = fórmula de Excel (se audita con un clic). X Surtir, estado y observaciones son lo capturado en la OR y no se recalculan al cambiar parámetros; todo lo demás sí.`,
+   `• «Fórmulas y fuentes»: cada columna con su fórmula y de qué archivo sale, y cómo se definen los parámetros. «Por área»: totales por área.`
+  ].forEach((t,i)=>par(rEj+1+i,t));
+
+  // ---------- MAESTRO (oculta) y SOLICITUD ADICIONAL ----------
+  const mats=Object.keys(DB.materiales||{}); const NM=mats.length+1;
+  sMae.addRow(["Catálogo","Descripción","UM","Área","Exist. "+alm,"Exist. "+D]);
+  sMae.getCell(1,7).value="Otros almacenes con existencia";
+  const sEx=wb.addWorksheet("Existencias",{state:"hidden"}); sEx.addRow(["Catálogo","Almacén","Existencia"]);
+  const codsOtros=new Set();
+  mats.forEach(cat=>{ const m=mat(cat), e=DB.existencias?.[cat]||{};
+    const otros=Object.keys(e).filter(a=>a!==alm&&a!==D&&(+e[a]||0)>0).sort((x,y)=>e[y]-e[x]);
+    otros.forEach(a=>{ codsOtros.add(a); sEx.addRow([String(cat),a,+e[a]]); });
+    const txt=otros.slice(0,6).map(a=>a+" ("+Math.round(e[a]).toLocaleString("en-US")+")").join(" · ")+(otros.length>6?" · +"+(otros.length-6)+" más":"");
+    sMae.addRow([String(cat),m.desc||"",m.um||"",m.area||"Sin clasificar",e[alm]||0,e[D]||0,txt||"Ningún otro almacén tiene existencia"]); });
+  const sLis=wb.addWorksheet("Listas",{state:"hidden"}); sLis.addRow(["Almacén","Nombre"]);
+  const listaAlm=[...codsOtros].sort(); listaAlm.forEach(a=>sLis.addRow([a,almName(a)]));
+  const NEX=sEx.rowCount, NLI=Math.max(2,listaAlm.length+1);
+  const ad=sAdi;
+  const wd=[16,12,40,7,14,12,11,12,13,12,13,12,26,64,40,34,24,13]; wd.forEach((x,k)=>ad.getColumn(k+1).width=x);
+  ad.mergeCells("A1:AE1"); ad.getCell("A1").value=`Solicitud del almacén · ${alm} · ${nomAlm}`; ad.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; ad.getRow(1).height=28;
+  ad.mergeCells("A2:AE2"); ad.getCell("A2").value=`Al iniciar la reunión, pega en A6 las columnas Catálogo y Cantidad de la tabla del jefe del almacén (solo esas dos). Las columnas grises se calculan solas contra la OR y la existencia de ${D}; las amarillas las capturan los jefes. Si algo no alcanza en ${D} pero se necesita de forma forzosa, márcalo «Sí» en «¿Conseguir fuera de ${D}?», anota la cantidad y elige de qué almacén(es) sale (columnas Origen); la columna «Validación del abasto» confirma que los orígenes sumen lo necesario y que tengan existencia. Capacidad: ${NSOL} líneas.`; ad.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}};
+  const enc2=["Catálogo","Cantidad solicitada","Descripción","UM","Área","Existencia "+alm,"CPM","Meses de inventario","Ya se surte en la OR (X Surtir)","Existencia "+D,"Se puede surtir (total)","Faltante sin cubrir","Veredicto","Por qué","Alerta","Observaciones","Determinación final","Cantidad final a surtir"];
+  const pegar=[0,1], jefes=[15,16,17];
+  enc2.forEach((t,k)=>{ const ce=ad.getCell(5,k+1); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill(pegar.includes(k)||jefes.includes(k)?"A16207":"1E293B"); ce.alignment={wrapText:true,vertical:"middle",horizontal:k>=2&&k<=13&&k!==2?"center":"left"}; ce.border=bord; }); ad.getRow(5).height=44;
+  ["Fila en Detalle","Fila en Maestro","Cantidad (número)"].forEach((t,k)=>{ ad.getCell(5,19+k).value=t; ad.getCell(5,19+k).font={name:F,size:8,color:{argb:"FF94A3B8"}}; });
+  ad.getColumn(19).hidden=true; ad.getColumn(20).hidden=true; ad.getColumn(21).hidden=true;
+  const DR=k=>`'Detalle OR'!$${L(C[k])}$${R0}:$${L(C[k])}$${Math.max(RN,R0)}`, MR=col=>`Maestro!$${col}$2:$${col}$${NM}`;
+  const filaPorCat=new Map(filas.map((o,ix)=>[o.r.cat,o]));
+  const evalLin=(cat,q)=>{ // mismos cálculos que las fórmulas, para dejar los resultados guardados
+    const ex=!!DB.materiales[cat]; if(!ex) return {ex:false};
+    const m=mat(cat), e=DB.existencias?.[cat]||{}, exA=e[alm]||0, exD=e[D]||0, o=filaPorCat.get(cat), cpm=o?o.r.cpm:0, xs=o?o.r.xsurtir:0;
+    const K=xs+Math.min(Math.max(0,q-xs),Math.max(0,exD-xs)), Lf=Math.max(0,q-K), mI=cpm>0?exA/cpm:"S/C";
+    const ver=q<=0?"Sin cantidad":q<=xs?"Ya cubierto por la OR":Lf<=0?"Se puede surtir completo":K>xs?"Surtido parcial":"No hay existencia en "+D;
+    const why="Pide "+q+"; en la OR ya se surten "+xs+"; en "+D+" hay "+exD+(Lf<=0?(q<=xs?". Ya está cubierto.":". Se pueden surtir "+K+"."):(K>xs?". Solo se pueden surtir "+K+" (faltan "+Lf+").":". No hay existencia disponible para surtirlo."));
+    const al=cpm===0?(exA>0?"Sin consumo en los últimos "+N+" meses y ya tiene "+exA:"Sin consumo en los últimos "+N+" meses"):(exA>UMB*cpm?"Ya tiene "+r1(mI)+" meses de inventario (excedente)":"Con lo que pide quedaría con "+r1((exA+q)/cpm)+" meses de inventario");
+    return {ex:true,desc:m.desc||"",um:m.um||"",area:m.area||"Sin clasificar",exA,cpm,mI,xs,exD,K,Lf,ver,why,al,fd:o?filas.indexOf(o)+1:0,fm:Object.keys(DB.materiales).indexOf(cat)+1};
+  };
+  const cuentas={comp:0,parc:0,sin:0,noex:0,lin:0};
+  for(let n=0;n<NSOL;n++){
+    const i=SR0+n, pre=preSol[n], q=pre?(+pre[1]||0):0, ev=pre?evalLin(pre[0],q):null, A=`$A${i}`;
+    if(pre){ ad.getCell(i,1).value=String(pre[0]); ad.getCell(i,2).value=+pre[1]; }
+    const base=`IF(OR(${A}="",$T${i}=0),"",`;
+    const cv=(f,r)=>fx(f,pre&&ev?r:"");
+    ad.getCell(i,19).value=fx(`IF(${A}="","",IFERROR(MATCH(${A}&"",${DR("cat")},0),0))`, pre?ev.fd||0:"");
+    ad.getCell(i,20).value=fx(`IF(${A}="","",IFERROR(MATCH(${A}&"",${MR("A")},0),0))`, pre?(ev.ex?ev.fm:0):"");
+    ad.getCell(i,21).value=fx(`IF(${A}="","",IF(ISNUMBER($B${i}),$B${i},IFERROR(VALUE(SUBSTITUTE($B${i}&"",",","")),0)))`, pre?q:"");
+    ad.getCell(i,3).value=cv(`IF(${A}="","",IF($T${i}=0,"No existe en el maestro",INDEX(${MR("B")},$T${i})))`, ev&&ev.ex?ev.desc:"No existe en el maestro");
+    ad.getCell(i,4).value=cv(`${base}INDEX(${MR("C")},$T${i}))`, ev&&ev.um);
+    ad.getCell(i,5).value=cv(`${base}INDEX(${MR("D")},$T${i}))`, ev&&ev.area);
+    ad.getCell(i,6).value=cv(`${base}INDEX(${MR("E")},$T${i}))`, ev&&ev.exA);
+    ad.getCell(i,7).value=cv(`${base}IF($S${i}>0,INDEX(${DR("cpm")},$S${i}),0))`, ev&&ev.cpm);
+    ad.getCell(i,8).value=cv(`${base}IF($G${i}>0,$F${i}/$G${i},"S/C"))`, ev&&ev.mI);
+    ad.getCell(i,9).value=cv(`${base}IF($S${i}>0,INDEX(${DR("xs")},$S${i}),0))`, ev&&ev.xs);
+    ad.getCell(i,10).value=cv(`${base}INDEX(${MR("F")},$T${i}))`, ev&&ev.exD);
+    ad.getCell(i,11).value=cv(`${base}$I${i}+MIN(MAX(0,$U${i}-$I${i}),MAX(0,$J${i}-$I${i})))`, ev&&ev.K);
+    ad.getCell(i,12).value=cv(`${base}MAX(0,$U${i}-$K${i}))`, ev&&ev.Lf);
+    ad.getCell(i,13).value=cv(`IF(${A}="","",IF($T${i}=0,"Catálogo no existe",IF($U${i}<=0,"Sin cantidad",IF($U${i}<=$I${i},"Ya cubierto por la OR",IF($L${i}<=0,"Se puede surtir completo",IF($K${i}>$I${i},"Surtido parcial","No hay existencia en ${D}"))))))`, ev?(ev.ex?ev.ver:"Catálogo no existe"):"");
+    ad.getCell(i,14).value=cv(`${base}"Pide "&$U${i}&"; en la OR ya se surten "&$I${i}&"; en ${D} hay "&$J${i}&IF($L${i}<=0,IF($U${i}<=$I${i},". Ya está cubierto.",". Se pueden surtir "&$K${i}&"."),IF($K${i}>$I${i},". Solo se pueden surtir "&$K${i}&" (faltan "&$L${i}&").",". No hay existencia disponible para surtirlo.")))`, ev&&ev.why);
+    ad.getCell(i,15).value=cv(`${base}IF($G${i}=0,IF($F${i}>0,"Sin consumo en los últimos "&MesesCPM&" meses y ya tiene "&$F${i},"Sin consumo en los últimos "&MesesCPM&" meses"),IF($F${i}>UmbralExcedente*$G${i},"Ya tiene "&ROUND($H${i},1)&" meses de inventario (excedente)","Con lo que pide quedaría con "&ROUND(($F${i}+$U${i})/$G${i},1)&" meses de inventario")))`, ev&&ev.al);
+    if(pre){ if(!ev.ex) cuentas.noex++; else { cuentas.lin++; if(ev.ver==="Surtido parcial") cuentas.parc++; else if(ev.ver.startsWith("No hay")) cuentas.sin++; else if(ev.ver==="Se puede surtir completo"||ev.ver==="Ya cubierto por la OR") cuentas.comp++; } }
+    for(let k=1;k<=18;k++){ const ce=ad.getCell(i,k); ce.border=bord; ce.font={name:F,size:10,color:{argb:"FF"+([1,2,16,17,18].includes(k)?AZULDATO:"1E293B")}}; if([1,2,16,17,18].includes(k)) ce.fill=fill(AMARILLO); else ce.fill=fill("F8FAFC"); }
+    ad.getCell(i,1).numFmt="@"; ad.getCell(i,2).numFmt="#,##0"; [6,9,10,11,12,18].forEach(k=>ad.getCell(i,k).numFmt="#,##0"); ad.getCell(i,7).numFmt="#,##0.00"; ad.getCell(i,8).numFmt="0.0";
+    [4,17].forEach(k=>ad.getCell(i,k).alignment={horizontal:"center"}); ad.getCell(i,8).alignment={horizontal:"right"};
+    ad.getCell(i,17).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Compra / reposición"']};
+    ad.getCell(i,18).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad final",error:"Escribe un número de piezas (0 o más)."};
+  }
+  const bg2=c=>({fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
+  // --- CONSEGUIR EN OTROS ALMACENES (columnas 22-31) ---
+  const NC=[["¿Conseguir fuera de "+D+"?",13],["Cantidad a conseguir",13],["Almacenes con existencia (referencia)",46],["Origen 1",10],["Cant. origen 1",11],["Origen 2",10],["Cant. origen 2",11],["Origen 3",10],["Cant. origen 3",11],["Validación del abasto",46]];
+  NC.forEach(([t,w],k)=>{ const ce=ad.getCell(5,22+k); ce.value=t; ad.getColumn(22+k).width=w; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill([2].includes(k)||k===9?"1E293B":"A16207"); ce.alignment={wrapText:true,vertical:"middle",horizontal:"center"}; ce.border=bord; });
+  ad.mergeCells("V4:AE4"); ad.getCell("V4").value="CONSEGUIR EN OTROS ALMACENES (lo que no alcanza en "+D+" y se necesita forzosamente)"; ad.getCell("V4").font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ad.getCell("V4").fill=fill("B45309"); ad.getCell("V4").alignment={horizontal:"center"};
+  const EXR=`Existencias!$C$2:$C$${NEX}`, ECR=`Existencias!$A$2:$A$${NEX}`, EAR=`Existencias!$B$2:$B$${NEX}`;
+  const sumEx=(i,oc)=>`SUMIFS(${EXR},${ECR},$A${i}&"",${EAR},${oc}${i})`;
+  const prob=(i,o,c)=>`IF(AND(${o}${i}<>"",N(${c}${i})>${sumEx(i,o)}),${o}${i}&" solo tiene "&${sumEx(i,o)}&". ","")&IF(AND(${o}${i}="",N(${c}${i})>0),"Falta el almacén de origen. ","")`;
+  for(let n=0;n<NSOL;n++){ const i=SR0+n;
+    ad.getCell(i,24).value=fx(`IF($A${i}="","",IF($T${i}=0,"",INDEX(${MR("G")},$T${i})))`,"");
+    ad.getCell(i,31).value=fx(`IF($V${i}<>"Sí","",IF(N($W${i})<=0,"Falta la cantidad a conseguir.",IF(N($Z${i})+N($AB${i})+N($AD${i})<>$W${i},"Los orígenes suman "&(N($Z${i})+N($AB${i})+N($AD${i}))&" y se necesitan "&$W${i}&". ","")&${prob(i,"Y","Z")}&${prob(i,"AA","AB")}&${prob(i,"AC","AD")}&IF(AND(N($Z${i})+N($AB${i})+N($AD${i})=$W${i},${prob(i,"Y","Z")}&${prob(i,"AA","AB")}&${prob(i,"AC","AD")}=""),"✔ Abasto completo","")))`,"");
+    for(let k=22;k<=31;k++){ const ce=ad.getCell(i,k); ce.border=bord; ce.font={name:F,size:10,color:{argb:"FF"+([24,31].includes(k)?"1E293B":AZULDATO)}}; ce.fill=fill([24,31].includes(k)?"F8FAFC":AMARILLO); if([22,25,27,29].includes(k)) ce.alignment={horizontal:"center"}; if([23,26,28,30].includes(k)) ce.numFmt="#,##0"; }
+    ad.getCell(i,22).dataValidation={type:"list",allowBlank:true,formulae:['"Sí,No"']};
+    [23,26,28,30].forEach(k=>ad.getCell(i,k).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad",error:"Escribe un número de piezas (0 o más)."});
+    [25,27,29].forEach(k=>ad.getCell(i,k).dataValidation={type:"list",allowBlank:true,formulae:[`Listas!$A$2:$A$${NLI}`],showErrorMessage:true,errorTitle:"Almacén de origen",error:"Elige un almacén de la lista (solo aparecen los que tienen existencia de algún material)."});
+  }
+  ad.addConditionalFormatting({ref:`AE${SR0}:AE${SRN}`,rules:[{type:"containsText",operator:"containsText",text:"✔",style:bg2("DDF3E4"),priority:1},{type:"expression",formulae:[`AND(AE${SR0}<>"",ISERROR(SEARCH("✔",AE${SR0})))`],style:bg2("FBD5D5"),priority:2}]});
+  const rv=`M${SR0}:M${SRN}`;
+  ad.addConditionalFormatting({ref:rv,rules:[
+    {type:"containsText",operator:"containsText",text:"completo",style:bg2("DDF3E4"),priority:1},
+    {type:"containsText",operator:"containsText",text:"Ya cubierto",style:bg2("DDF3E4"),priority:2},
+    {type:"containsText",operator:"containsText",text:"parcial",style:bg2("FDEBC8"),priority:3},
+    {type:"containsText",operator:"containsText",text:"No hay existencia",style:bg2("FBD5D5"),priority:4},
+    {type:"containsText",operator:"containsText",text:"no existe",style:bg2("FBD5D5"),priority:5}]});
+  ad.mergeCells("A3:AE3");
+  const MV=`$M$${SR0}:$M$${SRN}`;
+  ad.getCell("A3").value=fx(`"Líneas: "&COUNTA($A$${SR0}:$A$${SRN})&"   ·   Se pueden surtir (completas o ya cubiertas): "&(COUNTIF(${MV},"Se puede surtir completo")+COUNTIF(${MV},"Ya cubierto por la OR"))&"   ·   Surtido parcial: "&COUNTIF(${MV},"Surtido parcial")&"   ·   Sin existencia en ${D}: "&COUNTIF(${MV},"No hay existencia*")&"   ·   Catálogos que no existen: "&COUNTIF(${MV},"Catálogo no existe")&"   ·   Por conseguir en otros almacenes: "&COUNTIF($V$${SR0}:$V$${SRN},"Sí")`,
+    "Líneas: "+preSol.length+"   ·   Se pueden surtir (completas o ya cubiertas): "+cuentas.comp+"   ·   Surtido parcial: "+cuentas.parc+"   ·   Sin existencia en "+D+": "+cuentas.sin+"   ·   Catálogos que no existen: "+cuentas.noex+"   ·   Por conseguir en otros almacenes: 0");
+  ad.getCell("A3").font={name:F,size:11,bold:true,color:{argb:"FF1E293B"}}; ad.getCell("A3").fill=fill("EAF1FB"); ad.getRow(3).height=22;
+  ad.views=[{showGridLines:false,state:"frozen",xSplit:2,ySplit:5}];
+  ad.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0};
+
+  // ---------- FÓRMULAS Y FUENTES ----------
+  const g=sFor; [26,22,52,54,58].forEach((x,i)=>g.getColumn(i+1).width=x);
+  g.mergeCells("A1:E1"); g.getCell("A1").value="Fórmulas y fuentes de cada dato"; g.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; g.getRow(1).height=28;
+  const hdr=(r,arr)=>{ arr.forEach((t,i)=>{ const ce=g.getCell(r,i+1); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill("1E293B"); ce.alignment={vertical:"middle",wrapText:true}; ce.border=bord; }); g.getRow(r).height=24; };
+  const fil=(r,arr)=>{ let h=16; arr.forEach((t,i)=>{ const ce=g.getCell(r,i+1); ce.value=t; ce.font={name:F,size:10,bold:i===0}; ce.alignment={wrapText:true,vertical:"top"}; ce.border=bord; h=Math.max(h,heightFor(t,[26,22,52,54,58][i]*1.05)); }); g.getRow(r).height=h; };
+  const bandaG=(r,t,col)=>{ g.mergeCells(r,1,r,5); const ce=g.getCell(r,1); ce.value=t; ce.font={name:F,size:11,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill(col); ce.alignment={indent:1,vertical:"middle"}; g.getRow(r).height=22; };
+  bandaG(3,"VARIABLES (parámetros) Y CÓMO SE DEFINEN","0A4EA3");
+  hdr(4,["Variable","Dónde está","Valor en este reporte","Qué significa","De dónde sale el valor"]);
+  [["MesesCPM","Resumen, celda B6",String(N),"Número de meses (N) de consumo que se promedian para el CPM.","Es el campo «CPM (meses)» de la pantalla de la OR en el momento de exportar (por defecto 6; nunca mayor a los meses cargados). Se puede cambiar en el Excel."],
+   ["MesesStock","Resumen, celda B7",String(S),"Meses de consumo que debería tener el almacén (stock objetivo).","Es el campo «Stock obj.» de la pantalla de la OR (por defecto 1.5; entre 0.5 y 12). Se puede cambiar en el Excel."],
+   ["UmbralExcedente","Resumen, celda B8",String(UMB),"Meses de consumo por encima de los cuales la existencia es excedente.","Regla fija de la OR (3 meses). Se puede cambiar en el Excel."],
+   ["MesesCargados","Resumen, celda B9",String(M),"Meses que trae el archivo de consumos; define cuántos meses hay en el Detalle.","Periodo del archivo consumos_mensuales.json: "+perTxt+"."]
+  ].forEach((t,i)=>fil(5+i,t));
+  let rg=5+4+1;
+  bandaG(rg,"COLUMNAS DEL «DETALLE OR»","15803D"); hdr(rg+1,["Concepto","Columna (Detalle OR)","Fórmula en Excel","En palabras","Fuente del dato"]);
+  const Lc=k=>L(C[k]);
+  const T=[
+    ["Consumo mensual","Meses ("+(M?mesIni+"–"+mesFin:"—")+")","(dato)","Consumo neto del almacén en cada mes: salidas menos reversas.","consumos_mensuales.json · hecho a partir del Excel de consumo (año, mes, almacén, catálogo, clase de movimiento, cantidad). Clases: "+(doc?.clases||[]).join(", ")+". Periodo "+perTxt+"."],
+    ["Mes en la ventana","Fila 5 de los meses","=SI(posición del mes > MesesCargados − MesesCPM; \"Sí\"; \"—\")","Marca los últimos N meses.","Parámetro MesesCPM."],
+    ["Consumo últimos N meses (ventana)",Lc("cons"),`=MAX(0; SUMAPRODUCTO(--(fila 5="Sí"); meses de la fila))`,"Lo que consumió el almacén en los últimos N meses: suma de los meses marcados «Sí»; nunca menor a 0.","Se calcula con los meses de arriba."],
+    ["CPM",Lc("cpm"),`=${Lc("cons")}/MesesCPM`,"Consumo de la ventana ÷ N meses.","Se calcula."],
+    ["Existencia "+alm,Lc("exA"),"(dato)","Cantidad en libre utilización del almacén.","TOTAL.xlsx (export SAP S/4HANA, columna LibrUtiliz, sumada por material y almacén) → datos.enc. Archivo del "+fTotal+"."],
+    ["Existencia "+D,Lc("exD"),"(dato)","Cantidad disponible en el almacén que surte.","Igual que la anterior (TOTAL, almacén "+D+")."],
+    ["Stock objetivo",Lc("stk"),`=MesesStock*${Lc("cpm")}`,"Cuánto debería tener el almacén.","Parámetro MesesStock."],
+    ["Calc. surtir",Lc("calc"),`=${Lc("stk")}-${Lc("exA")}`,"Stock objetivo menos existencia. Positivo = falta; negativo = sobra.","Se calcula."],
+    ["Meses de inventario",Lc("mInv"),`=SI(${Lc("cpm")}>0; ${Lc("exA")}/${Lc("cpm")}; "S/C")`,"Para cuántos meses alcanza lo que tiene el almacén. S/C = sin consumo.","Se calcula."],
+    ["Excedente",Lc("exc"),`=MAX(0; ${Lc("exA")} − UmbralExcedente × ${Lc("cpm")})`,"Piezas por encima de "+UMB+" meses de consumo.","Parámetro UmbralExcedente."],
+    ["Sugerido automático (desde "+D+")",Lc("sug"),`=SI(${Lc("ng")}="SIN SUSTITUTO"; MAX(0; MIN(REDONDEAR(${Lc("calc")};0); ${Lc("exD")})); 0)`,"Lo que propone la regla de la OR: solo para catálogos sin sustituto; se redondea el Calc. surtir y no puede pasar de la existencia de "+D+". Con sustitutos propone 0 (decisión manual).","Se calcula. El Nombre genérico viene de NombresGenericos.xlsx (col. F) más las correcciones del equipo (ng_correcciones.json)."],
+    ["X Surtir",Lc("xs"),"(dato)","Lo que se surte: la propuesta de la regla, salvo que se haya editado a mano.","Capturado en la OR por el equipo (guardado en el navegador de quien la trabaja). Se muestra tal cual, no se recalcula."],
+    ["Meses de cobertura",Lc("cob"),`=SI(${Lc("cpm")}>0; (${Lc("exA")}+${Lc("xs")})/${Lc("cpm")}; "S/C")`,"Para cuántos meses alcanzará el almacén después de surtirle el X Surtir.","Se calcula."],
+    ["Situación",Lc("sit"),"=SI(X Surtir>0; completo o parcial; SI(Calc. redondeado ≤0; cubierto/excedente/sin consumo; SI(tiene sustitutos; …; SI(D041 sin existencia; …))))","Resultado de la fila en una frase corta, filtrable.","Se calcula con las columnas anteriores."],
+    ["Por qué",Lc("why"),"(texto armado con fórmulas)","Explica con los números de la fila por qué se surte, se surte parcial o no se surte.","Se calcula con las columnas anteriores."],
+    ["Pidió el almacén",Lc("sol"),`=SUMAR.SI(hoja «Solicitud del almacén», columna A; catálogo; columna de cantidad)`,"Lo que el almacén pidió de este catálogo en la reunión.","Hoja «Solicitud del almacén» (tabla pegada del jefe del almacén)."],
+    ["Faltante vs X Surtir",Lc("falt"),`=SI(pidió=0; ""; MAX(0; pidió − ${Lc("xs")}))`,"Lo que pide el almacén y no está cubierto por el X Surtir.","Se calcula."],
+    ["Observaciones, Determinación final y Cantidad final",Lc("obs")+", "+Lc("det")+", "+Lc("fin"),"(dato; lo capturan los jefes)","Notas, decisión (lista) y piezas autorizadas. Las observaciones traen precargadas las de la OR.","Capturas de los jefes. La cantidad final es la que se sube a la app."],
+    ["Estado en la OR",Lc("est"),"(dato)","Estado de seguimiento capturado por el equipo en la OR.","Capturas de la OR."],
+    ["Conseguir en otros almacenes",Lc("sol")?"Hoja «Solicitud del almacén», columnas V–AE":"","(dato; lo capturan los jefes)","Lo que no alcanza en "+D+" y se necesita forzosamente se marca «Sí», con cantidad y almacén(es) de origen (hasta 3). La validación compara con la existencia de cada origen.","Existencias de los demás almacenes del TOTAL (hoja oculta «Existencias»)."],
+    ["Hoja «Solicitud del almacén»","(otra hoja)","Veredicto = SI(ya cubierto…; SI(faltante=0; completo; SI(hay algo en D041; parcial; sin existencia)))","Para cada línea pegada: Se puede surtir = X Surtir + MIN(faltante; disponible en D041 que no está ya comprometido en el X Surtir). Es la misma cuenta de «Solicitud de correo» en la app.","Tabla pegada por el jefe del almacén (catálogo y cantidad) cruzada con el Detalle y con las existencias del TOTAL."],
+    ["Descripción, UM, Área","B, C, D","(dato)","Datos del catálogo.","Base_Maestra_General_41.xlsx (maestro de materiales)."]
+  ];
+  T.forEach((t,i)=>fil(rg+2+i,t));
+  let rs=rg+2+T.length+1; bandaG(rs,"INVENTARIO DE FUENTES","15803D");
+  hdr(rs+1,["Dato","Sistema de origen","Archivo","Fecha / versión","Notas"]);
+  [["Existencias por almacén","SAP S/4HANA (export TOTAL)","TOTAL.xlsx → datos.enc","TOTAL del "+fTotal,"Libre utilización por material y almacén."],
+   ["Consumo mensual","Excel de consumo mensual","consumos_mensuales.json","Actualizado el "+fCons+" · periodo "+perTxt,"Neto = salidas menos reversas, por mes."],
+   ["Catálogo, UM, Área","Base maestra","Base_Maestra_General_41.xlsx","Incluida en datos.enc ("+fTotal+")","Maestro de materiales."],
+   ["Nombre genérico","Nombres genéricos","NombresGenericos.xlsx + ng_correcciones.json","Incluida en datos.enc ("+fTotal+")","Define qué catálogos son sustitutos entre sí."],
+   ["X Surtir, estado, observaciones, solicitud","Capturas del equipo en la OR","Navegador del usuario (localStorage)","Al "+fFecha,"Se respaldan con «Respaldo» en la OR."]
+  ].forEach((t,i)=>fil(rs+2+i,t));
+  g.views=[{showGridLines:false,state:"frozen",ySplit:2}];
+
+  // ---------- POR ÁREA ----------
+  const a=sAre; [24,14,14,16,16,16,14,16].forEach((x,i)=>a.getColumn(i+1).width=x);
+  a.mergeCells("A1:H1"); a.getCell("A1").value=`Totales por área · ${alm} · ${nomAlm}`; a.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; a.getRow(1).height=28;
+  a.mergeCells("A2:H2"); a.getCell("A2").value="Fórmulas COUNTIFS/SUMIFS sobre la hoja «Detalle OR». Las sumas mezclan unidades de medida (piezas, metros…): úsalas solo como referencia."; a.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}};
+  ["Área","Catálogos","Con consumo","Calc. surtir > 0","Con X Surtir > 0","Total X Surtir","Con excedente","Total excedente"].forEach((t,i)=>{ const ce=a.getCell(4,i+1); ce.value=t; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill("1E293B"); ce.alignment={wrapText:true,vertical:"middle",horizontal:i?"center":"left"}; ce.border=bord; }); a.getRow(4).height=32;
+  const areasUsadas=areasOrden.filter(x=>filas.some(o=>o.r.area===x)); filas.forEach(o=>{ if(!areasUsadas.includes(o.r.area)) areasUsadas.push(o.r.area); });
+  areasUsadas.forEach((ar,i)=>{
+    const rr=5+i, fs=filas.filter(o=>o.r.area===ar), A$=`$A${rr}`;
+    const vals=[ar,
+      fx(`COUNTIF(${rng("area")},${A$})`,fs.length),
+      fx(`COUNTIFS(${rng("area")},${A$},${rng("cons")},">0")`,fs.filter(o=>o.r.consumo>0).length),
+      fx(`COUNTIFS(${rng("area")},${A$},${rng("calc")},">0")`,fs.filter(o=>S*o.r.cpm-o.r.exAux>0).length),
+      fx(`COUNTIFS(${rng("area")},${A$},${rng("xs")},">0")`,fs.filter(o=>o.r.xsurtir>0).length),
+      fx(`SUMIFS(${rng("xs")},${rng("area")},${A$},${rng("xs")},">0")`,fs.reduce((s,o)=>s+(o.r.xsurtir>0?o.r.xsurtir:0),0)),
+      fx(`COUNTIFS(${rng("area")},${A$},${rng("exc")},">0")`,fs.filter(o=>o.r.exAux-UMB*o.r.cpm>0).length),
+      fx(`SUMIFS(${rng("exc")},${rng("area")},${A$})`,fs.reduce((s,o)=>s+Math.max(0,o.r.exAux-UMB*o.r.cpm),0))];
+    vals.forEach((v,k)=>{ const ce=a.getCell(rr,k+1); ce.value=v; ce.font={name:F,size:10.5,bold:k===0}; ce.border=bord; if(k){ ce.numFmt="#,##0"; ce.alignment={horizontal:"center"}; } });
+  });
+  { const rr=5+areasUsadas.length; a.getCell(rr,1).value="TOTAL"; a.getCell(rr,1).font={name:F,size:10.5,bold:true};
+    const tot=[filas.length,nCons,nCalc,nX,sumX,nExc,filas.reduce((s,o)=>s+Math.max(0,o.r.exAux-UMB*o.r.cpm),0)];
+    for(let k=2;k<=8;k++){ const col=a.getColumn(k).letter, ce=a.getCell(rr,k); ce.value=fx(`SUM(${col}5:${col}${rr-1})`,tot[k-2]); ce.font={name:F,size:10.5,bold:true}; ce.numFmt="#,##0"; ce.alignment={horizontal:"center"}; ce.fill=fill("E2E8F0"); ce.border=bord; }
+    a.getCell(rr,1).fill=fill("E2E8F0"); a.getCell(rr,1).border=bord; }
+
+  return {wb, info:{filas:filas.length, omitidos, M, N, S}};
+}
+
+function _orRepOverlay(msg){
+  let d=document.getElementById("or-rep-ov");
+  if(!msg){ d?.remove(); return; }
+  if(!d){ d=document.createElement("div"); d.id="or-rep-ov"; d.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;font-family:inherit";
+    d.innerHTML='<div style="background:#fff;border-radius:14px;padding:22px 28px;box-shadow:0 12px 40px rgba(0,0,0,.25);text-align:center;max-width:340px"><div style="font-weight:700;font-size:15px;margin-bottom:6px">Generando reporte de cálculo</div><div id="or-rep-ov-s" style="font-size:12.5px;color:#475569"></div></div>';
+    document.body.appendChild(d); }
+  d.querySelector("#or-rep-ov-s").textContent=msg;
+}
+let _orRepOcupado=false;
+async function _orReporteDetallado(){
+  if(_orRepOcupado) return;
+  if(!orAlm){ alert("Primero elige el almacén."); return; }
+  if(!DB||!DB.materiales){ alert("Aún no hay datos cargados."); return; }
+  _orRepOcupado=true;
+  try{
+    _orRepOverlay("Cargando generador de Excel…");
+    const EJ=await _orRepCargarExcelJS();
+    _orRepOverlay("Calculando todos los materiales de "+orAlm+"…");
+    await new Promise(r=>setTimeout(r,60));
+    const {wb,info}=_orRepConstruir(EJ,orAlm);
+    _orRepOverlay("Escribiendo el archivo ("+info.filas.toLocaleString("es-MX")+" catálogos)…");
+    await new Promise(r=>setTimeout(r,30));
+    const buf=await wb.xlsx.writeBuffer();
+    const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const a=document.createElement("a"), f=new Date().toISOString().slice(0,10);
+    a.href=URL.createObjectURL(blob); a.download=`Reporte_calculo_OR_${orAlm}_${f}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+  }catch(e){
+    console.error(e); alert("No se pudo generar el reporte: "+(e.message||e)+"\nRevisa tu conexión a internet e inténtalo de nuevo.");
+  }finally{ _orRepOverlay(null); _orRepOcupado=false; }
+}
