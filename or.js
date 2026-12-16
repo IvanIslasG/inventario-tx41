@@ -2058,7 +2058,7 @@ function _orRepConstruir(EJ, alm, opts){
       {type:"containsText",operator:"containsText",text:"Con sustitutos",style:bg("E0E7FF"),priority:4},
       {type:"containsText",operator:"containsText",text:"Excedente",style:bg("FDEBC8"),priority:5}]});
     for(let i=R0;i<=RN;i++){
-      sDet.getCell(i,C.det).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Compra / reposición"']};
+      sDet.getCell(i,C.det).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Conseguir / Esperar"']};
       sDet.getCell(i,C.fin).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad final",error:"Escribe un número de piezas (0 o más)."};
     }
   }
@@ -2203,7 +2203,7 @@ function _orRepConstruir(EJ, alm, opts){
     for(let k=1;k<=18;k++){ const ce=ad.getCell(i,k); ce.border=bord; ce.font={name:F,size:10,color:{argb:"FF"+([1,2,16,17,18].includes(k)?AZULDATO:"1E293B")}}; if([1,2,16,17,18].includes(k)) ce.fill=fill(AMARILLO); else ce.fill=fill("F8FAFC"); }
     ad.getCell(i,1).numFmt="@"; ad.getCell(i,2).numFmt="#,##0"; [6,9,10,11,12,18].forEach(k=>ad.getCell(i,k).numFmt="#,##0"); ad.getCell(i,7).numFmt="#,##0.00"; ad.getCell(i,8).numFmt="0.0";
     [4,17].forEach(k=>ad.getCell(i,k).alignment={horizontal:"center"}); ad.getCell(i,8).alignment={horizontal:"right"};
-    ad.getCell(i,17).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Compra / reposición"']};
+    ad.getCell(i,17).dataValidation={type:"list",allowBlank:true,formulae:['"Surtir completo,Surtir parcial,No surtir,Pendiente,Conseguir / Esperar"']};
     ad.getCell(i,18).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad final",error:"Escribe un número de piezas (0 o más)."};
   }
   const bg2=c=>({fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
