@@ -1903,7 +1903,8 @@ function _orRepConstruir(EJ, alm, opts){
   for(const cat of Object.keys(DB.materiales||{})){
     const r=_orCalcFila(cat,alm,P), v=doc?.alm?.[alm]?.[cat], ser=v?v.slice(0,M):new Array(M).fill(0);
     const man=_orManual[alm+"|"+cat];
-    if(!(ser.some(x=>x!==0) || r.exAux>0 || man)){ omitidos++; continue; }
+    // Se incluyen TODOS los materiales del maestro (aunque no tengan consumo ni existencia): el reporte se usa para negociar y debe poder mostrar cualquier catálogo.
+    if(!(ser.some(x=>x!==0) || r.exAux>0 || man)) omitidos++;
     filas.push({r,ser,man});
   }
   filas.sort((a,b)=> ai(a.r.area)-ai(b.r.area) || a.r.cat.localeCompare(b.r.cat));
@@ -2098,7 +2099,7 @@ function _orRepConstruir(EJ, alm, opts){
              [19,"Catálogos con excedente",fx(`COUNTIF(${rng("exc")},">0")`,nExc),"Existencia mayor a "+UMB+" meses de consumo."],
              [20,"Líneas en «Solicitud del almacén»",fx(`COUNTA(${SN}$A$${SR0}:$A$${SRN})`,nLin),"Catálogos que pidió el almacén (hoja «Solicitud del almacén»)."],
              [21,"Determinaciones finales capturadas",fx(`COUNTA(${rng("det")})+COUNTA(${SN}$Q$${SR0}:$Q$${SRN})`,0),"Filas con una determinación final elegida por los jefes (en «Detalle OR» y en «Solicitud del almacén»)."],
-             [22,"Materiales del maestro omitidos del Detalle",omitidos,"Sin consumo, sin existencia en "+alm+" y sin captura: no tienen ningún dato que calcular. Si el almacén pide alguno, se ve igual en «Solicitud del almacén»."]];
+             [22,"Materiales sin consumo ni existencia en "+alm,omitidos,"Están en el Detalle, pero no tienen consumo en la ventana de meses cargados, ni existencia en "+alm+", ni captura: su Calc. surtir es 0. Se incluyen para que el reporte tenga todo el maestro."]];
   for(const [r,a,b,cc] of res){ const x=put(r,a,b,cc); x.getCell(1).font={name:F,size:10.5,bold:true}; x.getCell(2).font={name:F,size:11,bold:true}; x.getCell(2).numFmt="#,##0"; x.getCell(2).alignment={horizontal:"center"}; x.getCell(2).border=bord; x.getCell(3).font={name:F,size:10,color:{argb:"FF475569"}}; x.getCell(3).alignment={wrapText:true,vertical:"top"}; x.height=heightFor(cc,92); }
 
   sec(24,"CÓMO SE LLEGA AL X SURTIR  (paso a paso)");
