@@ -315,6 +315,9 @@ window.consumosMensuales={nMeses,almacenes,serieMensual,periodoTxt,aplicar,const
     let v=Math.round(+n); if(!isFinite(v)||v<1) v=1;
     const M=window.txMesesCargados(); return M? Math.min(v,M) : v;
   };
+  // Umbral de excedente (meses de consumo): existencia por encima de este número de meses = excedente. Único valor para OR, Análisis y reportes.
+  window.TX_UMBRAL_EXC = 3.5;
+  window.txUmbralExc = function(){ return window.TX_UMBRAL_EXC; };
   // Stock objetivo en meses: entre 0.5 y 12.
   window.txStkMeses = function(n){ let v=parseFloat(n); if(!isFinite(v)||v<=0) v=1.5; return Math.min(12,Math.max(0.5,v)); };
 })();

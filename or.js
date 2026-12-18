@@ -453,6 +453,7 @@ function _orReiniciarTodas(){
 }
 
 function _orMesesDisp(){ try{ return (window.consumosMensuales&&consumosMensuales.doc)? consumosMensuales.doc.periodo.meses.length : 0; }catch(e){ return 0; } }
+function _orUmb(){ return (typeof txUmbralExc==="function")? txUmbralExc() : 3.5; }
 function _orHintMeses(){
   const el=$("#orMCPMHint"); if(!el) return;
   const M=_orMesesDisp(); if(!M){ el.textContent=""; return; }
@@ -690,7 +691,7 @@ function _tplPanelOR(orAlm, mCPM, mStk, areaSel){
     "<span class=\"or-end\">" +
     "<button class=\"or-btn\" onclick=\"_orAbrirSolicitud()\">📋 Solicitud de correo</button>" +
     "<button class=\"or-btn\" id=\"orExportRep\" title=\"Excel con TODAS las áreas: datos, fórmulas y fuentes de cada cálculo, con tus X Surtir y observaciones\">📑 Reporte de cálculo</button>" +
-    "<button class=\"or-btn\" id=\"orExportExc\" title=\"Excel solo con los catálogos en excedente (existencia mayor a 3 meses de consumo)\">⇩ Excedentes</button>" +
+    "<button class=\"or-btn\" id=\"orExportExc\" title=\"Excel solo con los catálogos en excedente (existencia mayor a " + _orUmb() + " meses de consumo)\">⇩ Excedentes</button>" +
     "<button class=\"or-btn pri\" id=\"orExport\">⇩ Exportar OR</button>" +
     "</span></div>" +
     "<div class=\"or-sum\"><span id=\"orResumen\"></span>" +
@@ -994,7 +995,7 @@ function _orCalcFila(cat, orAlmParam, P){
   const sugerido=esSinSust ? Math.max(0,Math.min(Math.round(calcSurtir),exD)) : 0;
   const xsurtir=man.xs!=null ? man.xs : sugerido;
   const mdInv=cpm>0?exAux/cpm:null;
-  const excedente=(3*cpm-exAux)<0;
+  const excedente=(_orUmb()*cpm-exAux)<0;
   // El faltante se calcula EN VIVO contra el pedido guardado — si luego se sube el X Surtir a mano
   // (o con otra solicitud) y ya cubre lo pedido, la marca desaparece sola, sin tener que reprocesar nada.
   const faltanteSolicitud=man.pedidoSolicitud!=null ? Math.max(0,man.pedidoSolicitud-xsurtir) : 0;
@@ -1039,7 +1040,7 @@ function filasOR(){
   return rows;
 }
 
-// ── Exportar solo excedentes (existencia > 3 meses de consumo). Respeta Área y grupos NG elegidos;
+// ── Exportar solo excedentes (existencia > umbral de excedente en meses de consumo). Respeta Área y grupos NG elegidos;
 //    ignora los chips, el estado y la búsqueda para no devolver un archivo vacío por un filtro olvidado.
 function _orFilasExcedentes(){
   const fArea=_orAreaSel||"", ngSel=_orNGSeleccionados, hayNG=ngSel.size>0;
@@ -1048,7 +1049,7 @@ function _orFilasExcedentes(){
     if(fArea && r.area!==fArea) return false;
     if(hayNG && !ngSel.has(r.ng)) return false;
     return r.exAux>0;
-  }).map(r=>({...r, exceso: r.exAux-3*r.cpm}))
+  }).map(r=>({...r, exceso: r.exAux-_orUmb()*r.cpm}))
     .sort((a,b)=>b.exceso-a.exceso);
 }
 function _orExportarExcedentes(){
@@ -1063,7 +1064,7 @@ function _orExportarExcedentes(){
   const aoa=[
     [`Excedentes · ${alm} · ${nom}`],
     [`Fecha: ${hoy}   ·   Área: ${_orAreaSel||"Todas"}   ·   CPM ${mCPM} meses   ·   ${rows.length} catálogos`],
-    [`Excedente = existencia mayor a 3 meses de consumo (3 × CPM). Excedente (pzas) = existencia − 3 × CPM. Sin consumo: todo se considera excedente.`],
+    [`Excedente = existencia mayor a ${_orUmb()} meses de consumo (${_orUmb()} × CPM). Excedente (pzas) = existencia − ${_orUmb()} × CPM. Sin consumo: todo se considera excedente.`],
     [],
     enc,
     ...rows.map(r=>[r.cat,r.desc||"",r.um||"",r.area,r.ng==="SIN SUSTITUTO"?"":r.ng,
@@ -1885,7 +1886,7 @@ const _orRepMesTxt=k=>_OR_REP_MES[k%100]+" "+Math.floor(k/100);
 // Arma el libro completo. Devuelve {wb, info}. opts.sinCache = no guardar resultados (solo para pruebas).
 function _orRepConstruir(EJ, alm, opts){
   opts=opts||{};
-  const P=_orParams(alm), N=P.mCPM, S=P.mStk, D=DIST(), UMB=3;
+  const P=_orParams(alm), N=P.mCPM, S=P.mStk, D=DIST(), UMB=_orUmb();
   const doc=(window.consumosMensuales&&consumosMensuales.doc)||null;
   const meses=doc?doc.periodo.meses.slice():[], M=meses.length;
   const nomAlm=almName(alm), nomD=almName(D);
@@ -2249,7 +2250,7 @@ function _orRepConstruir(EJ, alm, opts){
   hdr(4,["Variable","Dónde está","Valor en este reporte","Qué significa","De dónde sale el valor"]);
   [["MesesCPM","Resumen, celda B6",String(N),"Número de meses (N) de consumo que se promedian para el CPM.","Es el campo «CPM (meses)» de la pantalla de la OR en el momento de exportar (por defecto 6; nunca mayor a los meses cargados). Se puede cambiar en el Excel."],
    ["MesesStock","Resumen, celda B7",String(S),"Meses de consumo que debería tener el almacén (stock objetivo).","Es el campo «Stock obj.» de la pantalla de la OR (por defecto 1.5; entre 0.5 y 12). Se puede cambiar en el Excel."],
-   ["UmbralExcedente","Resumen, celda B8",String(UMB),"Meses de consumo por encima de los cuales la existencia es excedente.","Regla fija de la OR (3 meses). Se puede cambiar en el Excel."],
+   ["UmbralExcedente","Resumen, celda B8",String(UMB),"Meses de consumo por encima de los cuales la existencia es excedente.","Regla fija de la OR ("+UMB+" meses). Se puede cambiar en el Excel."],
    ["MesesCargados","Resumen, celda B9",String(M),"Meses que trae el archivo de consumos; define cuántos meses hay en el Detalle.","Periodo del archivo consumos_mensuales.json: "+perTxt+"."]
   ].forEach((t,i)=>fil(5+i,t));
   let rg=5+4+1;
