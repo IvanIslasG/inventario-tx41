@@ -357,7 +357,8 @@ function modAnalisis(){
           <option value="todos">Todos</option><option value="ok">Se puede completar</option><option value="parcial">Solo parcial</option>
           <option value="sin">Sin excedente</option><option value="nec0">D041 ya cubre</option><option value="noex">No existen</option>
         </select>
-        <button class="btn" id="an-btn-exp-reg" style="margin-left:auto">${AN_ICON.dl} Exportar</button>
+        <button class="btn" id="an-btn-exp-xl" style="margin-left:auto" title="Excel con fórmulas vivas: al cambiar datos, cantidades o parámetros todo se recalcula">${AN_ICON.dl} Excel con fórmulas</button>
+        <button class="btn" id="an-btn-exp-reg" title="Excel con los valores tal como se ven en pantalla">${AN_ICON.dl} Exportar valores</button>
       </div>
       <div id="an-reg-resumen"></div>
       <div class="panel"><div class="panel-head"><h2>De dónde recuperar cada material</h2><span class="pill" id="an-reg-count"></span></div>
@@ -500,6 +501,7 @@ function modAnalisis(){
     $("#an-reg-limpiar").onclick=()=>{ anRegLista=[]; anRegCant={}; anRegTomaMan={}; anRegFuente=""; anRegGuardar(); $("#an-reg-txt").value=""; anRegPintar(); };
     $("#an-reg-buscar").oninput=anRegPintar; $("#an-reg-est").onchange=anRegPintar;
     document.getElementById("an-btn-exp-reg").onclick=anExportarReg;
+    document.getElementById("an-btn-exp-xl").onclick=anRegExportarExcel;
   }
   // ---- Buscador almacén ----
   if(tieneConsumos){
@@ -1364,4 +1366,177 @@ function anExportarReg(){
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a1),"Regreso a D041");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a2),"Detalle por almacén");
   XLSX.writeFile(wb,`Regreso_a_D041_${fechaTag()}.xlsx`);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   EXCEL INTERACTIVO de «Regreso a D041» (ExcelJS): todo es fórmula viva.
+   Se editan los datos (existencias, CPM, cantidad de la lista, necesidad, cantidad fijada a mano por almacén)
+   y los resultados se recalculan solos. Parámetros con nombre: MesesStock, UmbralBase, UmbralExcedente.
+   ═══════════════════════════════════════════════════════════════════════════ */
+function anRegCargarExcelJS(){
+  if(typeof _orRepCargarExcelJS==="function") return _orRepCargarExcelJS();
+  if(window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+    s.onload=()=>window.ExcelJS?ok(window.ExcelJS):ko(new Error("generador no disponible")); s.onerror=()=>ko(new Error("no hay conexión con el generador de Excel")); document.head.appendChild(s); });
+}
+function anRegConstruirXLSX(EJ,opts){
+  opts=opts||{};
+  anRegCalc();
+  const D=DIST(), obj=anMStk(), N=anVentana(), base=anUmb(), U=Math.max(base,obj);
+  const datos=anRegDatos, F="Calibri";
+  const fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:"FF"+c}});
+  const thin={style:"thin",color:{argb:"FFD5DBE5"}}, bord={top:thin,left:thin,bottom:thin,right:thin};
+  const AZUL="0A4EA3", AZULD="1F4FBF", AMAR="FFF8D6", GRIS="F1F5F9";
+  const fx=(f,r)=>opts.sinCache?{formula:f}:{formula:f,result:r};
+  const r1=x=>String(Math.round(x*10)/10);
+  const wb=new EJ.Workbook(); wb.creator="TX41"; wb.calcProperties={fullCalcOnLoad:true};
+  const sM=wb.addWorksheet("Regreso a D041",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
+  const sD=wb.addWorksheet("Detalle por almacén",{properties:{tabColor:{argb:"FFB45309"}},views:[{showGridLines:false}]});
+  const sR=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
+  const MQ="'Regreso a D041'!", DQ="'Detalle por almacén'!";
+  const HM=8, M0=9, MN=M0+datos.length-1;           // hoja principal: encabezado fila 8, datos desde 9
+  const HD=4, D0=5;                                  // detalle: encabezado fila 4, datos desde 5
+  const hdr=(ws,row,txt,colsInput,w)=>{ txt.forEach((t,k)=>{ const c=ws.getCell(row,k+1); c.value=t; c.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill(colsInput.includes(k+1)?"A16207":"1E293B"); c.alignment={wrapText:true,vertical:"middle",horizontal:"center"}; c.border=bord; ws.getColumn(k+1).width=w[k]; }); ws.getRow(row).height=46; };
+  // ---------- DETALLE ----------
+  sD.mergeCells("A1:P1"); sD.getCell("A1").value="Detalle por almacén · quién devuelve y con cuánto se queda"; sD.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sD.getRow(1).height=28;
+  sD.mergeCells("A2:P2"); sD.getCell("A2").value="Amarillo = se puede editar. Escribe en «Cantidad fijada a mano» lo que devolverá un almacén (por ejemplo, para cerrar empaques): esa cantidad manda y el resto de la necesidad se reparte solo en el orden de esta tabla (mayor excedente primero). No ordenes esta hoja: el reparto depende del orden de los renglones.";
+  sD.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sD.getCell("A2").alignment={wrapText:true,vertical:"top"}; sD.getRow(2).height=42;
+  hdr(sD,HD,["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia hoy","CPM del almacén","Meses de stock hoy","Excedente","Cantidad fijada a mano","Fijado válido (≤ existencia)","Resto por cubrir","Devuelve automático","DEVUELVE","Existencia después","Meses de stock después","Aviso"],[9],[10,34,9,22,12,11,11,11,13,12,11,12,12,12,12,36]);
+  let rd=D0; const rango=[];   // por catálogo: [primera,última] fila en Detalle
+  const bgGris=c=>{ c.fill=fill(GRIS); };
+  datos.forEach(r=>{
+    if(!r.existe||!r.orig.length){ rango.push(null); return; }
+    const a=rd, mm=anRegTomaMan[r.cat]||{};
+    const mr=M0+rango.length;  // fila del catálogo en la hoja principal
+    let resto=r.necesidad-r.orig.reduce((s,o)=>s+(mm[o.alm]!=null?Math.max(0,Math.min(o.ex,mm[o.alm])):0),0), prevResto=0, prevAuto=0;
+    r.orig.forEach((o,i)=>{
+      const row=rd, fijado=mm[o.alm]!=null?Math.max(0,Math.min(o.ex,mm[o.alm])):0;
+      const restoI= i===0? resto : prevResto-prevAuto;
+      const auto= mm[o.alm]!=null?0:Math.max(0,Math.min(o.exceso,restoI));
+      const dev=fijado+auto, desp=o.ex-dev, mDesp=o.cpm>0?desp/o.cpm:"S/C", mHoy=o.cpm>0?o.ex/o.cpm:"S/C";
+      sD.getCell(row,1).value=String(r.cat); sD.getCell(row,2).value=r.desc; sD.getCell(row,3).value=o.alm; sD.getCell(row,4).value=anNombre(o.alm);
+      sD.getCell(row,5).value=o.ex; sD.getCell(row,6).value=o.cpm;
+      sD.getCell(row,7).value=fx(`IF(F${row}>0,E${row}/F${row},"S/C")`,mHoy);
+      sD.getCell(row,8).value=fx(`INT(IF(F${row}>0,MAX(0,E${row}-UmbralExcedente*F${row}),E${row})+0.000000001)`,o.exceso);
+      if(mm[o.alm]!=null) sD.getCell(row,9).value=mm[o.alm];
+      sD.getCell(row,10).value=fx(`IF(I${row}<>"",MAX(0,MIN(I${row},E${row})),0)`,fijado);
+      sD.getCell(row,11).value= i===0? fx(`${MQ}$M$${mr}-SUM(J${a}:J${a+r.orig.length-1})`,restoI) : fx(`K${row-1}-L${row-1}`,restoI);
+      sD.getCell(row,12).value=fx(`IF(I${row}<>"",0,MAX(0,MIN(H${row},K${row})))`,auto);
+      sD.getCell(row,13).value=fx(`J${row}+L${row}`,dev);
+      sD.getCell(row,14).value=fx(`E${row}-M${row}`,desp);
+      sD.getCell(row,15).value=fx(`IF(F${row}>0,N${row}/F${row},"S/C")`,mDesp);
+      const aviso= (o.cpm>0&&mDesp<U-1e-9)?"Queda por debajo de "+U+" meses":(dev>o.exceso?"Devuelve más que su excedente":"");
+      sD.getCell(row,16).value=fx(`IF(AND(F${row}>0,O${row}<UmbralExcedente),"Queda por debajo de "&UmbralExcedente&" meses",IF(M${row}>H${row},"Devuelve más que su excedente",""))`,aviso);
+      for(let k=1;k<=16;k++){ const c=sD.getCell(row,k); c.font={name:F,size:10,color:{argb:"FF"+([5,6].includes(k)?AZULD:"1E293B")}}; c.border=bord; if(![9].includes(k)&&![1,2,3,4,5,6].includes(k)) bgGris(c); }
+      sD.getCell(row,9).fill=fill(AMAR);
+      [5,8,10,11,12,13,14].forEach(k=>sD.getCell(row,k).numFmt="#,##0"); sD.getCell(row,6).numFmt="#,##0.00"; [7,15].forEach(k=>{ sD.getCell(row,k).numFmt="0.0"; sD.getCell(row,k).alignment={horizontal:"right"}; });
+      sD.getCell(row,13).font={name:F,size:10,bold:true}; sD.getCell(row,3).alignment={horizontal:"center"};
+      sD.getCell(row,9).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad",error:"Escribe un número de piezas (0 o más), o deja vacío para el reparto automático."};
+      prevResto=restoI; prevAuto=auto; rd++;
+    });
+    rango.push([a,rd-1]);
+  });
+  const DN=Math.max(rd-1,D0);
+  sD.views=[{showGridLines:false,state:"frozen",xSplit:4,ySplit:HD}];
+  sD.autoFilter={from:{row:HD,column:1},to:{row:HD,column:16}};
+  sD.addConditionalFormatting({ref:`O${D0}:O${DN}`,rules:[{type:"expression",formulae:[`AND(ISNUMBER(O${D0}),O${D0}<UmbralExcedente)`],style:{font:{color:{argb:"FFA12626"},bold:true},fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FFFBD5D5"},fgColor:{argb:"FFFBD5D5"}}},priority:1}]});
+  sD.addConditionalFormatting({ref:`P${D0}:P${DN}`,rules:[{type:"expression",formulae:[`P${D0}<>""`],style:{font:{color:{argb:"FFA12626"}}},priority:2}]});
+
+  // ---------- PRINCIPAL ----------
+  sM.mergeCells("A1:T1"); sM.getCell("A1").value=`Regreso a ${D} · de dónde recuperar los materiales`; sM.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sM.getRow(1).height=28;
+  sM.mergeCells("A2:T2"); sM.getCell("A2").value=`Todo se recalcula al cambiar un dato. Amarillo = editable (parámetros, cantidad de la lista, necesidad manual y, en «Detalle por almacén», la cantidad fijada a mano). Existencias y CPM salen de la app al ${new Date().toLocaleDateString("es-MX")} y también se pueden corregir.`;
+  sM.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sM.getCell("A2").alignment={wrapText:true,vertical:"top"}; sM.getRow(2).height=30;
+  const par=[["Stock objetivo (meses)",obj,"Nombre: MesesStock. Meses de consumo de toda la red que D041 quiere tener (necesidad sugerida)."],["Umbral de excedente base (meses)",base,"Nombre: UmbralBase. Regla general de la app."],["Umbral de excedente aplicado (meses)",null,"Nombre: UmbralExcedente = el mayor entre el base y el stock objetivo. Existencia por encima de este número de meses de consumo = excedente."],["Meses de consumo del CPM",N,"Solo informativo: el CPM de cada almacén ya está calculado con estos meses."]];
+  par.forEach((p,i)=>{ const r=3+i; sM.getCell(r,1).value=p[0]; sM.getCell(r,1).font={name:F,size:10,bold:true}; sM.mergeCells(r,1,r,2);
+    const c=sM.getCell(r,3); c.value= i===2? fx(`MAX(C4,C3)`,U) : p[1]; c.font={name:F,size:11,bold:true,color:{argb:"FF"+(i===2||i===3?"1E293B":AZULD)}}; c.fill=fill(i===2||i===3?GRIS:AMAR); c.border=bord; c.alignment={horizontal:"center"}; c.numFmt="0.0";
+    sM.getCell(r,4).value=p[2]; sM.getCell(r,4).font={name:F,size:9,italic:true,color:{argb:"FF64748B"}}; });
+  wb.definedNames.add("'Regreso a D041'!$C$3","MesesStock"); wb.definedNames.add("'Regreso a D041'!$C$4","UmbralBase"); wb.definedNames.add("'Regreso a D041'!$C$5","UmbralExcedente");
+  sM.getCell("C3").dataValidation={type:"decimal",operator:"between",formula1:0.5,formula2:12,allowBlank:false,showErrorMessage:true,errorTitle:"Stock objetivo",error:"Entre 0.5 y 12 meses."};
+  sM.getCell("C4").dataValidation={type:"decimal",operator:"between",formula1:0.5,formula2:24,allowBlank:false,showErrorMessage:true,errorTitle:"Umbral",error:"Entre 0.5 y 24 meses."};
+  const enc=["Catálogo","Descripción","UM","Nombre genérico","CPM D041","CPM otros almacenes","CPM red","Exist. "+D,"Exist. otros almacenes","Cantidad de la lista","Necesidad sugerida","Necesidad manual","NECESIDAD USADA","Excedente disponible","SE RECUPERA","Falta","Sobra","Exist. "+D+" después","Estado","De dónde (almacén cantidad (meses de stock hoy→después))"];
+  hdr(sM,HM,enc,[10,12],[10,36,6,22,10,11,10,10,11,11,11,11,12,12,12,9,9,12,19,70]);
+  datos.forEach((r,i)=>{
+    const row=M0+i, rg=rango[i];
+    sM.getCell(row,1).value=String(r.cat);
+    if(!r.existe){ sM.getCell(row,2).value="No existe en la base"; sM.getCell(row,19).value="No existe"; for(let k=1;k<=20;k++){ const c=sM.getCell(row,k); c.font={name:F,size:10,color:{argb:"FF"+(k===2||k===19?"A12626":"1E293B")}}; c.border=bord; } return; }
+    sM.getCell(row,2).value=r.desc; sM.getCell(row,3).value=r.um; sM.getCell(row,4).value=r.ng==="SIN SUSTITUTO"?"":r.ng;
+    sM.getCell(row,5).value=r.cpmD; sM.getCell(row,6).value=r.cpmRed-r.cpmD;
+    sM.getCell(row,7).value=fx(`E${row}+F${row}`,r.cpmRed);
+    sM.getCell(row,8).value=r.exD;
+    const sum=c=>rg?`SUM(${DQ}${c}${rg[0]}:${c}${rg[1]})`:"0";
+    sM.getCell(row,9).value=fx(sum("E"),r.exRed);
+    if(r.qtyLista!=null) sM.getCell(row,10).value=r.qtyLista;
+    sM.getCell(row,11).value=fx(`MAX(0,ROUND(MesesStock*G${row}-H${row},0))`,r.sug);
+    if(anRegCant[r.cat]!=null) sM.getCell(row,12).value=anRegCant[r.cat];
+    sM.getCell(row,13).value=fx(`IF(L${row}<>"",L${row},IF(J${row}>0,J${row},K${row}))`,r.necesidad);
+    sM.getCell(row,14).value=fx(sum("H"),r.excTot);
+    sM.getCell(row,15).value=fx(sum("M"),r.recup);
+    sM.getCell(row,16).value=fx(`MAX(0,M${row}-O${row})`,Math.max(0,r.necesidad-r.recup));
+    sM.getCell(row,17).value=fx(`MAX(0,O${row}-M${row})`,Math.max(0,r.recup-r.necesidad));
+    sM.getCell(row,18).value=fx(`H${row}+O${row}`,r.exD+r.recup);
+    sM.getCell(row,19).value=fx(`IF(AND(M${row}<=0,O${row}<=0),"D041 ya cubre",IF(O${row}>=M${row},"Se puede completar",IF(O${row}>0,"Solo parcial","Sin excedente")))`.replace("D041",D),
+      r.est==="nec0"?D+" ya cubre":r.est==="ok"?"Se puede completar":r.est==="parcial"?"Solo parcial":"Sin excedente");
+    let txt="", f="";
+    if(rg){ const parts=[]; r.orig.forEach((o,j)=>{ const dr=rg[0]+j; const dv=(sD.getCell(dr,13).value.result);
+        parts.push(`IF(${DQ}M${dr}>0,${DQ}C${dr}&" "&${DQ}M${dr}&" ("&IF(ISNUMBER(${DQ}G${dr}),ROUND(${DQ}G${dr},1),"S/C")&"→"&IF(ISNUMBER(${DQ}O${dr}),ROUND(${DQ}O${dr},1),"S/C")&" m); ","")`);
+        if(dv>0) txt+=o.alm+" "+dv+" ("+(o.cpm>0?r1(o.ex/o.cpm):"S/C")+"→"+(o.cpm>0?r1((o.ex-dv)/o.cpm):"S/C")+" m); "; });
+      f=parts.join("&"); }
+    sM.getCell(row,20).value= rg? fx(f,txt) : "";
+    for(let k=1;k<=20;k++){ const c=sM.getCell(row,k); c.font={name:F,size:10,color:{argb:"FF"+([5,6,8].includes(k)?AZULD:"1E293B")}}; c.border=bord; if(![10,12].includes(k)&&k>=7) c.fill=fill(GRIS); }
+    sM.getCell(row,10).fill=fill(AMAR); sM.getCell(row,12).fill=fill(AMAR);
+    sM.getCell(row,10).font={name:F,size:10,color:{argb:"FF"+AZULD}}; sM.getCell(row,12).font={name:F,size:10,color:{argb:"FF"+AZULD}};
+    [8,9,10,11,12,13,14,15,16,17,18].forEach(k=>sM.getCell(row,k).numFmt="#,##0"); [5,6,7].forEach(k=>sM.getCell(row,k).numFmt="#,##0.0");
+    sM.getCell(row,13).font={name:F,size:10,bold:true}; sM.getCell(row,15).font={name:F,size:10,bold:true}; sM.getCell(row,3).alignment={horizontal:"center"}; sM.getCell(row,19).alignment={horizontal:"center"};
+    [10,12].forEach(k=>sM.getCell(row,k).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad",error:"Escribe un número de piezas (0 o más)."});
+  });
+  const bg=c=>({fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
+  sM.addConditionalFormatting({ref:`S${M0}:S${MN}`,rules:[
+    {type:"containsText",operator:"containsText",text:"completar",style:bg("DDF3E4"),priority:1},{type:"containsText",operator:"containsText",text:"parcial",style:bg("FDEBC8"),priority:2},
+    {type:"containsText",operator:"containsText",text:"Sin excedente",style:bg("FBD5D5"),priority:3},{type:"containsText",operator:"containsText",text:"No existe",style:bg("FBD5D5"),priority:4}]});
+  sM.addConditionalFormatting({ref:`P${M0}:P${MN}`,rules:[{type:"expression",formulae:[`P${M0}>0`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:5}]});
+  sM.views=[{showGridLines:false,state:"frozen",xSplit:2,ySplit:HM}];
+  sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:20}};
+  // ---------- RESUMEN ----------
+  sR.getColumn(1).width=44; sR.getColumn(2).width=16; sR.getColumn(3).width=100;
+  sR.mergeCells("A1:C1"); sR.getCell("A1").value="Resumen y cómo usar este Excel"; sR.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sR.getRow(1).height=28;
+  const est=["Se puede completar","Solo parcial","Sin excedente",D+" ya cubre","No existe"];
+  sR.getCell("A3").value="Estado"; sR.getCell("B3").value="Materiales"; ["A3","B3"].forEach(a=>{ const c=sR.getCell(a); c.font={name:F,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill("1E293B"); c.border=bord; });
+  est.forEach((e,i)=>{ const row=4+i; sR.getCell(row,1).value=e; sR.getCell(row,2).value=fx(`COUNTIF(${MQ}$S$${M0}:$S$${MN},A${row})`,datos.filter(r=>(!r.existe?"No existe":r.est==="nec0"?D+" ya cubre":r.est==="ok"?"Se puede completar":r.est==="parcial"?"Solo parcial":"Sin excedente")===e).length); [1,2].forEach(k=>{ sR.getCell(row,k).border=bord; sR.getCell(row,k).font={name:F,size:10}; }); });
+  sR.getCell("A9").value="Total en la lista"; sR.getCell("B9").value=fx(`SUM(B4:B8)`,datos.length); [1,2].forEach(k=>{ sR.getCell(9,k).font={name:F,size:10,bold:true}; sR.getCell(9,k).border=bord; });
+  const lin=[
+   ["CÓMO USARLO",""],
+   ["1. Parámetros","En «Regreso a D041», celdas amarillas C3 y C4: stock objetivo y umbral base de excedente. Cambian la necesidad sugerida y el excedente de todos los renglones."],
+   ["2. Necesidad de cada material","NECESIDAD USADA = «Necesidad manual» si la escribes; si no, la «Cantidad de la lista» (la que trae el archivo de origen); si no, la «Necesidad sugerida»."],
+   ["3. Quién devuelve","En «Detalle por almacén» cada renglón es un almacén con existencia. El reparto automático toma de mayor a menor excedente hasta cubrir la necesidad, sin pasar del excedente de cada almacén."],
+   ["4. Cerrar empaques","En «Cantidad fijada a mano» (amarillo) escribe cuánto devolverá ese almacén. Esa cantidad manda (hasta su existencia) y el resto se reparte solo entre los demás. Deja vacío para volver al reparto automático."],
+   ["5. Con cuánto se queda el almacén","«Meses de stock después» = (existencia − devuelve) ÷ CPM del almacén. En rojo si queda por debajo del umbral de excedente."],
+   ["6. Resultado","«SE RECUPERA» es la suma de lo que devuelve cada almacén; «Falta» y «Sobra» comparan contra la necesidad; «Estado» lo resume."],
+   ["",""],["DE DÓNDE SALEN LOS DATOS",""],
+   ["Existencias","TOTAL.xlsx (SAP) publicado en la app: existencia por catálogo y almacén. Se copian como dato; se pueden corregir a mano."],
+   ["CPM","Consumos mensuales cargados en la app: consumo de los últimos "+N+" meses ÷ "+N+". «CPM otros almacenes» incluye también a los almacenes sin existencia."],
+   ["Descripción, UM, nombre genérico","Base maestra y nombres genéricos de la app."],
+   ["",""],["FÓRMULAS",""],
+   ["CPM red","= CPM D041 + CPM otros almacenes"],["Necesidad sugerida","= MAX(0; REDONDEAR(MesesStock × CPM red − Exist. "+D+"))"],
+   ["Excedente (por almacén)","= ENTERO(existencia − UmbralExcedente × CPM); si el almacén no tiene consumo, toda su existencia"],
+   ["Devuelve automático","= MAX(0; MIN(Excedente; Resto por cubrir)), con Resto por cubrir = Necesidad − lo fijado a mano − lo que ya devolvieron los renglones de arriba"],
+   ["Exist. "+D+" después","= Exist. "+D+" + SE RECUPERA"]];
+  lin.forEach((l,i)=>{ const row=11+i; sR.getCell(row,1).value=l[0]; sR.getCell(row,3).value=l[1]; sR.getCell(row,1).font={name:F,size:10,bold:true,color:{argb:"FF"+(l[1]===""&&l[0]?AZUL:"1E293B")}}; sR.getCell(row,3).font={name:F,size:10}; sR.getCell(row,3).alignment={wrapText:true,vertical:"top"}; sR.getCell(row,1).alignment={vertical:"top"}; });
+  sR.mergeCells("A10:C10");
+  return {wb,info:{filas:datos.length,detalle:rd-D0}};
+}
+let _anRegOcupado=false;
+async function anRegExportarExcel(){
+  if(_anRegOcupado) return;
+  if(!anRegLista.length){ alert("Primero carga la lista de materiales."); return; }
+  _anRegOcupado=true; const btn=document.getElementById("an-btn-exp-xl"), txt0=btn?btn.textContent:"";
+  try{
+    if(btn) btn.textContent="Generando…";
+    const EJ=await anRegCargarExcelJS();
+    const {wb}=anRegConstruirXLSX(EJ);
+    const buf=await wb.xlsx.writeBuffer();
+    const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Regreso_a_D041_interactivo_${fechaTag()}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+  }catch(e){ console.error(e); alert("No se pudo generar el Excel: "+(e.message||e)+"\nRevisa tu conexión a internet e inténtalo de nuevo."); }
+  finally{ _anRegOcupado=false; if(btn) btn.textContent=txt0; }
 }
