@@ -366,7 +366,9 @@ function modAnalisis(){
         <li><b>CPM red</b> = consumo mensual de todos los almacenes (incluido D041) en los últimos N meses.</li>
         <li><b>Necesidad</b> = la cantidad de la lista, si la trae; si no, stock obj. × CPM red − existencia de D041. Se puede escribir otra cantidad en cada renglón.</li>
         <li><b>Excedente</b> de un almacén = existencia − (umbral de excedente × su CPM). Si no tiene consumo, toda su existencia se considera recuperable. El umbral es el mismo de la OR (hoy ${anUmb()} meses) y nunca es menor al stock obj.</li>
-        <li>La necesidad se reparte de mayor a menor excedente y de ningún almacén se toma más que su excedente.</li>
+        <li>La necesidad se reparte de mayor a menor excedente y, en el reparto automático, de ningún almacén se toma más que su excedente.</li>
+        <li><b>Meses de stock hoy → después</b>: existencia ÷ CPM del almacén, antes y después de devolver. En rojo si el almacén queda por debajo del umbral de excedente.</li>
+        <li>Puedes escribir la cantidad que devuelve cada almacén (para cerrar empaques, por ejemplo). Esa cantidad manda: puede ser mayor o menor al excedente, y el stock «después» se recalcula. El resto de la necesidad se sigue repartiendo solo entre los demás almacenes.</li>
       </ul></details>
     </div>
     <!-- Panel POR SUSTITUTOS -->
@@ -495,7 +497,7 @@ function modAnalisis(){
     anRegPintar();
     $("#an-reg-analizar").onclick=()=>anRegCargar(anRegParseTexto($("#an-reg-txt").value),"lista pegada");
     $("#an-reg-file").onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ anRegCargar(await anRegParseArchivo(f),f.name); }catch(err){ alert("No pude leer el archivo: "+err.message); } e.target.value=""; };
-    $("#an-reg-limpiar").onclick=()=>{ anRegLista=[]; anRegCant={}; anRegFuente=""; anRegGuardar(); $("#an-reg-txt").value=""; anRegPintar(); };
+    $("#an-reg-limpiar").onclick=()=>{ anRegLista=[]; anRegCant={}; anRegTomaMan={}; anRegFuente=""; anRegGuardar(); $("#an-reg-txt").value=""; anRegPintar(); };
     $("#an-reg-buscar").oninput=anRegPintar; $("#an-reg-est").onchange=anRegPintar;
     document.getElementById("an-btn-exp-reg").onclick=anExportarReg;
   }
@@ -1209,9 +1211,9 @@ function anExportarSustitutos(){
    y los almacenes con excedente (existencia por encima del umbral × CPM; sin consumo, toda la existencia),
    repartiendo de mayor a menor excedente hasta cubrir la necesidad. Nunca se toma de un almacén más de su excedente.
    ═══════════════════════════════════════════════════════════════════════════ */
-let anRegLista=[], anRegCant={}, anRegDatos=[], anRegFuente="";
-try{ const g=JSON.parse(localStorage.getItem("an_reg_lista")||"null"); if(g&&Array.isArray(g.lista)){ anRegLista=g.lista; anRegCant=g.cant||{}; anRegFuente=g.fuente||""; } }catch(e){}
-function anRegGuardar(){ try{ localStorage.setItem("an_reg_lista",JSON.stringify({lista:anRegLista,cant:anRegCant,fuente:anRegFuente})); }catch(e){} }
+let anRegLista=[], anRegCant={}, anRegTomaMan={}, anRegDatos=[], anRegFuente="";
+try{ const g=JSON.parse(localStorage.getItem("an_reg_lista")||"null"); if(g&&Array.isArray(g.lista)){ anRegLista=g.lista; anRegCant=g.cant||{}; anRegTomaMan=g.toma||{}; anRegFuente=g.fuente||""; } }catch(e){}
+function anRegGuardar(){ try{ localStorage.setItem("an_reg_lista",JSON.stringify({lista:anRegLista,cant:anRegCant,toma:anRegTomaMan,fuente:anRegFuente})); }catch(e){} }
 
 // Texto pegado → [{cat, qty|null}]. Primer número = catálogo; si hay un segundo número, es la cantidad.
 function anRegParseTexto(txt){
@@ -1263,16 +1265,22 @@ function anRegCalc(){
     const sug=Math.max(0,Math.round(obj*cpmRed-exD));
     const manual=anRegCant[cat];
     const necesidad= manual!=null? manual : (it.qty!=null? it.qty : sug);
-    let resto=necesidad; const toma=[];
-    for(const o of orig){ if(resto<=0) break; if(o.exceso<=0) continue; const t=Math.min(o.exceso,resto); toma.push({alm:o.alm,cant:t}); resto-=t; }
+    // Lo que el usuario fijó a mano para un almacén (por ejemplo para cerrar empaques) manda; el resto de la necesidad se reparte de forma automática.
+    const mm=anRegTomaMan[cat]||{}, tm={};
+    for(const o of orig){ if(mm[o.alm]!=null) tm[o.alm]=Math.max(0,Math.min(o.ex,mm[o.alm])); }
+    let resto=necesidad-Object.values(tm).reduce((a,b)=>a+b,0);
+    for(const o of orig){ if(tm[o.alm]!=null) continue; if(resto<=0||o.exceso<=0) continue; const t=Math.min(o.exceso,resto); tm[o.alm]=t; resto-=t; }
+    for(const o of orig){ o.toma=tm[o.alm]||0; o.manual=mm[o.alm]!=null; o.mDesp=o.cpm>0?(o.ex-o.toma)/o.cpm:null; }
+    const toma=orig.filter(o=>o.toma>0).map(o=>({alm:o.alm,cant:o.toma,mInv:o.mInv,mDesp:o.mDesp,manual:o.manual}));
     const excTot=orig.reduce((s,o)=>s+o.exceso,0), exRed=orig.reduce((s,o)=>s+o.ex,0);
-    const recup=necesidad-resto;
-    const est= necesidad<=0?"nec0" : resto<=0?"ok" : recup>0?"parcial" : "sin";
-    return {cat,existe:true,desc:m.desc||"",um:m.um||"",ng,exD,cpmD,cpmRed,exRed,mIncRed:cpmRed>0?(exD+exRed)/cpmRed:null,sug,qtyLista:it.qty,necesidad,excTot,toma,recup,resto:Math.max(0,resto),orig,est,esManual:manual!=null};
+    const recup=toma.reduce((s,t)=>s+t.cant,0), sobra=Math.max(0,recup-necesidad);
+    const est= necesidad<=0&&recup<=0?"nec0" : recup>=necesidad?"ok" : recup>0?"parcial" : "sin";
+    return {cat,existe:true,desc:m.desc||"",um:m.um||"",ng,exD,cpmD,cpmRed,exRed,mIncRed:cpmRed>0?(exD+exRed)/cpmRed:null,sug,qtyLista:it.qty,necesidad,excTot,toma,recup,sobra,resto:Math.max(0,necesidad-recup),orig,est,esManual:manual!=null,umb};
   });
 }
 const AN_REG_EST={ok:["v","Se puede completar"],parcial:["a","Solo parcial"],sin:["r","Sin excedente"],nec0:["g","D041 ya cubre"],noex:["r","No existe en la base"]};
-function anRegTxtToma(r){ return r.toma.map(t=>t.alm+" "+Math.round(t.cant).toLocaleString("es-MX")).join(" · "); }
+const anRegMes=m=>m==null?"S/C":(Math.round(m*10)/10).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1});
+function anRegTxtToma(r){ return r.toma.map(t=>t.alm+" "+Math.round(t.cant).toLocaleString("es-MX")+" ("+anRegMes(t.mInv)+"→"+anRegMes(t.mDesp)+" m)").join(" · "); }
 function anRegFiltradas(){
   const f=document.getElementById("an-reg-est")?.value||"todos", q=(document.getElementById("an-reg-buscar")?.value||"").toLowerCase();
   return anRegDatos.filter(r=>{
@@ -1281,6 +1289,21 @@ function anRegFiltradas(){
     if(q && !(r.cat.includes(q)||(r.desc||"").toLowerCase().includes(q)||(r.ng||"").toLowerCase().includes(q))) return false;
     return true;
   });
+}
+// Almacenes de origen de un material: cantidad que devuelve (editable) y meses de stock antes → después.
+function anRegCeldaOrigenes(r,F){
+  const mostrar=r.orig.filter(o=>o.toma>0||o.exceso>0||o.manual).slice(0,6);
+  if(!mostrar.length) return "—";
+  const hayMan=r.orig.some(o=>o.manual);
+  return mostrar.map(o=>{
+    const bajo=o.mDesp!=null && o.mDesp<r.umb-1e-9;
+    const col= o.manual?";background:#fff8d6":"";
+    return `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><b style="width:42px">${o.alm}</b>
+      <input type="number" class="an-reg-t" data-c="${r.cat}" data-a="${o.alm}" min="0" max="${Math.round(o.ex)}" step="1" value="${Math.round(o.toma)}" title="Existencia ${F(o.ex)} · excedente ${F(o.exceso)}. Escribe la cantidad que devolverá (por ejemplo, para cerrar empaques)." style="width:66px;text-align:right${col}">
+      <span style="white-space:nowrap;color:${bajo?"#a12626":"var(--muted)"}" title="Meses de stock del almacén: hoy → después de devolver${bajo?" (queda por debajo de "+r.umb+" meses)":""}">${anRegMes(o.mInv)} → <b>${anRegMes(o.mDesp)}</b> m</span></div>`; }).join("")
+    + (r.orig.filter(o=>o.toma>0||o.exceso>0||o.manual).length>6?`<small class="an-sub">+${r.orig.filter(o=>o.toma>0||o.exceso>0||o.manual).length-6} almacenes más con excedente</small>`:"")
+    + (hayMan?`<button class="linkish an-reg-auto" data-c="${r.cat}" style="font-size:11px">Volver al reparto automático</button>`:"")
+    + (r.sobra>0?`<small class="an-sub">Se recuperan ${F(r.sobra)} más de lo necesario</small>`:"");
 }
 function anRegPintar(){
   const wrap=document.getElementById("an-tabla-reg"), rs=document.getElementById("an-reg-resumen"); if(!wrap) return;
@@ -1306,31 +1329,37 @@ function anRegPintar(){
     <th class="r">Exist. D041</th><th class="r">Exist. otros alm.</th>
     <th class="r" title="Piezas que se quieren regresar a D041. Si la lista trae cantidad se usa esa; si no, el stock obj. (${obj} meses) × CPM de la red − existencia D041. Puedes escribir otra.">Necesidad</th>
     <th class="r" title="Suma del excedente (existencia por encima de ${U} meses de CPM) de los almacenes con existencia">Excedente disponible</th>
-    <th class="r">Se recupera</th><th class="r">Falta</th><th>De dónde</th><th>Estado</th></tr></thead><tbody>${filas.map(r=>{
+    <th class="r">Se recupera</th><th class="r">Falta</th><th title="Almacenes que devuelven: cantidad editable y meses de stock hoy → después de devolver">De dónde (devuelve · meses de stock hoy → después)</th><th>Estado</th></tr></thead><tbody>${filas.map(r=>{
     if(!r.existe) return `<tr><td class="num">${r.cat}</td><td colspan="10" style="color:var(--muted)">Este catálogo no está en la base.</td><td><span class="an-badge r">No existe</span></td></tr>`;
     const [cls,lab]=AN_REG_EST[r.est];
     return `<tr><td class="num">${r.cat}</td><td style="font-size:12.5px">${anEsc(r.desc)}<small class="an-sub">${anEsc(r.ng&&r.ng!=="SIN SUSTITUTO"?r.ng:"")}</small></td><td>${anEsc(r.um)}</td>
       <td class="r num">${r.cpmRed>0?F(r.cpmRed,1):"—"}</td><td class="r num">${F(r.exD)}</td><td class="r num">${F(r.exRed)}</td>
       <td class="r"><input type="number" min="0" step="1" class="an-reg-q" data-c="${r.cat}" value="${Math.round(r.necesidad)}" title="${r.qtyLista!=null?"Cantidad de la lista":"Sugerida"}: ${F(r.qtyLista!=null?r.qtyLista:r.sug)}" style="width:76px;text-align:right${r.esManual?";background:#fff8d6":""}"></td>
       <td class="r num">${F(r.excTot)}</td><td class="r num"><b>${F(r.recup)}</b></td><td class="r num">${r.resto>0?F(r.resto):"—"}</td>
-      <td style="font-size:12px">${r.toma.length?r.toma.map(t=>`<b>${t.alm}</b> ${F(t.cant)}`).join(" · "):"—"}</td>
+      <td style="font-size:12px;min-width:330px">${anRegCeldaOrigenes(r,F)}</td>
       <td><span class="an-badge ${cls}">${lab}</span></td></tr>`; }).join("")}</tbody></table>`;
-  wrap.querySelectorAll(".an-reg-q").forEach(inp=>{ inp.onchange=()=>{ const v=parseFloat(inp.value); if(isFinite(v)&&v>=0) anRegCant[inp.dataset.c]=Math.round(v); else delete anRegCant[inp.dataset.c]; anRegGuardar(); anRegPintar(); }; });
+  wrap.querySelectorAll(".an-reg-t").forEach(inp=>{ inp.onchange=()=>{ const c=inp.dataset.c, a=inp.dataset.a, v=parseFloat(inp.value);
+    anRegTomaMan[c]=anRegTomaMan[c]||{};
+    if(inp.value.trim()===""||!isFinite(v)||v<0) delete anRegTomaMan[c][a]; else anRegTomaMan[c][a]=Math.round(v);
+    if(!Object.keys(anRegTomaMan[c]).length) delete anRegTomaMan[c];
+    anRegGuardar(); setTimeout(anRegPintar,0); }; });
+  wrap.querySelectorAll(".an-reg-auto").forEach(b=>{ b.onclick=()=>{ delete anRegTomaMan[b.dataset.c]; anRegGuardar(); setTimeout(anRegPintar,0); }; });
+  wrap.querySelectorAll(".an-reg-q").forEach(inp=>{ inp.onchange=()=>{ const v=parseFloat(inp.value); if(isFinite(v)&&v>=0) anRegCant[inp.dataset.c]=Math.round(v); else delete anRegCant[inp.dataset.c]; anRegGuardar(); setTimeout(anRegPintar,0); }; });
 }
 function anRegCargar(lista,fuente){
   if(!lista.length){ alert("No encontré catálogos en la lista. Pega una columna de catálogos (y, opcional, la cantidad al lado) o sube el Excel."); return; }
-  anRegLista=lista; anRegCant={}; anRegFuente=fuente||""; anRegGuardar(); anRegPintar();
+  anRegLista=lista; anRegCant={}; anRegTomaMan={}; anRegFuente=fuente||""; anRegGuardar(); anRegPintar();
 }
 function anExportarReg(){
   if(!anRegDatos.length) return;
   const N=anVentana(), obj=anMStk(), U=Math.max(anUmb(),obj), D=DIST(), filas=anRegFiltradas().filter(r=>r.existe);
-  const enc=["Catálogo","Descripción","UM","Nombre genérico","CPM red","Exist. "+D,"Exist. otros almacenes","Necesidad","Excedente disponible","Se recupera","Falta","De dónde (almacén y cantidad)","Estado"];
+  const enc=["Catálogo","Descripción","UM","Nombre genérico","CPM red","Exist. "+D,"Exist. otros almacenes","Necesidad","Excedente disponible","Se recupera","Falta","Exist. "+D+" después","De dónde (almacén cantidad (meses de stock hoy→después))","Estado"];
   const a1=[[`Regreso a ${D} — de dónde se pueden recuperar los materiales`],
     [`${anCpmTxt()} | Stock obj. ${obj} meses | Excedente = existencia por encima de ${U} meses de CPM (sin consumo: toda la existencia). Necesidad = cantidad de la lista, o stock obj. × CPM de la red − existencia ${D}.`],
     [],enc,
-    ...filas.map(r=>[r.cat,r.desc,r.um,r.ng==="SIN SUSTITUTO"?"":r.ng,+r.cpmRed.toFixed(2),r.exD,Math.round(r.exRed),Math.round(r.necesidad),r.excTot,Math.round(r.recup),Math.round(r.resto),anRegTxtToma(r),AN_REG_EST[r.est][1]])];
-  const a2=[["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia","CPM","Meses de inventario","Excedente","Se toma de aquí"]];
-  filas.forEach(r=>{ const tm=Object.fromEntries(r.toma.map(t=>[t.alm,t.cant])); r.orig.forEach(o=>a2.push([r.cat,r.desc,o.alm,anNombre(o.alm),o.ex,+o.cpm.toFixed(2),o.mInv==null?"S/C":+o.mInv.toFixed(1),o.exceso,tm[o.alm]||0])); });
+    ...filas.map(r=>[r.cat,r.desc,r.um,r.ng==="SIN SUSTITUTO"?"":r.ng,+r.cpmRed.toFixed(2),r.exD,Math.round(r.exRed),Math.round(r.necesidad),r.excTot,Math.round(r.recup),Math.round(r.resto),Math.round(r.exD+r.recup),anRegTxtToma(r),AN_REG_EST[r.est][1]])];
+  const a2=[["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia hoy","CPM","Meses de stock hoy","Excedente","Devuelve","Existencia después","Meses de stock después","Cantidad fijada a mano"]];
+  filas.forEach(r=>r.orig.forEach(o=>a2.push([r.cat,r.desc,o.alm,anNombre(o.alm),o.ex,+o.cpm.toFixed(2),o.mInv==null?"S/C":+o.mInv.toFixed(1),o.exceso,o.toma,o.ex-o.toma,o.mDesp==null?"S/C":+o.mDesp.toFixed(1),o.manual?"Sí":""])));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a1),"Regreso a D041");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a2),"Detalle por almacén");
