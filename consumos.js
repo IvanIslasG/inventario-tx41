@@ -126,9 +126,12 @@ function construir(base,opts){
 function aplicar(doc){
   CONS=doc;
   window.CONS_MENSUAL=doc;
+  // El CPM siempre se propone con el máximo de meses cargados (11 si hay 11, 12 si hay 12…).
+  const _Mx=(doc.periodo&&doc.periodo.meses)?doc.periodo.meses.length:0;
+  if(_Mx && window.TX_PARAMS) TX_PARAMS.mCPM=_Mx;
   if(typeof DB!=="undefined" && DB){
     // compatibilidad: DB.consumos = suma de la ventana CPM actual
-    const N=(DB.meta&&DB.meta.meses_cpm)||6, out={};
+    const N=_Mx||(DB.meta&&DB.meta.meses_cpm)||6, out={};
     for(const al in doc.alm){ const o={}; for(const cat in doc.alm[al]){ const s=consumoVentana(al,cat,N); if(s>0) o[cat]=s; } out[al]=o; }
     DB.consumos=out;
   }
@@ -270,7 +273,7 @@ function calcular(){
   _doc=construir(_tmp,o);
   const al=Object.keys(_doc.alm).sort(); let pares=0; al.forEach(a=>pares+=Object.keys(_doc.alm[a]).length);
   const kb=Math.round(JSON.stringify(_doc).length/1024);
-  const M=_doc.periodo.meses.length, N=Math.min((DB&&DB.meta&&DB.meta.meses_cpm)||6,M);
+  const M=_doc.periodo.meses.length, N=M||1;
   const filas=al.map(a=>{ let t=0,np=0; for(const cat in _doc.alm[a]){ const v=_doc.alm[a][cat]; let s=0; for(let i=M-N;i<M;i++) s+=v[i]; if(s>0){t+=s;np++;} } return [a,np,t/N]; });
   res.innerHTML=`<div class="cm-ok"><b>${nf(al.length)}</b> almacenes · <b>${nf(pares)}</b> combinaciones almacén–material · ${nf(_doc.filas_usadas)} movimientos usados · ~${kb} KB</div>
    <table><thead><tr><th>Almacén</th><th class="r">Materiales con consumo (últimos ${N} m)</th><th class="r">Unidades/mes (suma de CPM)</th></tr></thead><tbody>

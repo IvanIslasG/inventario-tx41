@@ -170,6 +170,8 @@ if(!window._anDocClk){ window._anDocClk=true; document.addEventListener("click",
   document.querySelectorAll(".an-cat-sugs").forEach(sg=>{ if(sg.style.display!=="none" && !sg.parentElement.contains(e.target)) sg.style.display="none"; });
 }); }
 function modAnalisis(){
+  // Al entrar al módulo desde el menú, el CPM vuelve a proponerse con el máximo de meses cargados.
+  if(!document.querySelector("#moduleView .an")){ anNCPM=null; try{ const _M=window.txMesesCargados?txMesesCargados():0; if(_M&&window.TX_PARAMS) TX_PARAMS.mCPM=_M; }catch(e){} }
   const conCons=Object.keys(DB.consumos||{});
   const almsCons=conCons;
   const porCentro={}; const conEx=almacenesConExistencia();
@@ -1402,7 +1404,8 @@ function anRegConstruirXLSX(EJ,opts){
   sD.mergeCells("A2:P2"); sD.getCell("A2").value="Amarillo = se puede editar. Escribe en «Cantidad fijada a mano» lo que devolverá un almacén (por ejemplo, para cerrar empaques): esa cantidad manda y el resto de la necesidad se reparte solo en el orden de esta tabla (mayor excedente primero). No ordenes esta hoja: el reparto depende del orden de los renglones.";
   sD.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sD.getCell("A2").alignment={wrapText:true,vertical:"top"}; sD.getRow(2).height=42;
   hdr(sD,HD,["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia hoy","CPM del almacén","Meses de stock hoy","Excedente","Cantidad fijada a mano","Fijado válido (≤ existencia)","Resto por cubrir","Devuelve automático","DEVUELVE","Existencia después","Meses de stock después","Aviso"],[9],[10,34,9,22,12,11,11,11,13,12,11,12,12,12,12,36]);
-  let rd=D0; const rango=[];   // por catálogo: [primera,última] fila en Detalle
+  let rd=D0; const rango=[], piezas={};
+  sD.getCell(HD,17).value="Texto para «De dónde»"; sD.getCell(HD,17).font={name:F,size:8,color:{argb:"FF94A3B8"}}; sD.getColumn(17).hidden=true;   // por catálogo: [primera,última] fila en Detalle
   const bgGris=c=>{ c.fill=fill(GRIS); };
   datos.forEach(r=>{
     if(!r.existe||!r.orig.length){ rango.push(null); return; }
@@ -1432,6 +1435,9 @@ function anRegConstruirXLSX(EJ,opts){
       [5,8,10,11,12,13,14].forEach(k=>sD.getCell(row,k).numFmt="#,##0"); sD.getCell(row,6).numFmt="#,##0.00"; [7,15].forEach(k=>{ sD.getCell(row,k).numFmt="0.0"; sD.getCell(row,k).alignment={horizontal:"right"}; });
       sD.getCell(row,13).font={name:F,size:10,bold:true}; sD.getCell(row,3).alignment={horizontal:"center"};
       sD.getCell(row,9).dataValidation={type:"decimal",operator:"greaterThanOrEqual",formula1:0,allowBlank:true,showErrorMessage:true,errorTitle:"Cantidad",error:"Escribe un número de piezas (0 o más), o deja vacío para el reparto automático."};
+      const ptxt= dev>0? o.alm+" "+dev+" ("+(o.cpm>0?r1(o.ex/o.cpm):"S/C")+"→"+(o.cpm>0?r1((o.ex-dev)/o.cpm):"S/C")+" m); " : "";
+      sD.getCell(row,17).value=fx(`IF(M${row}>0,C${row}&" "&M${row}&" ("&IF(ISNUMBER(G${row}),ROUND(G${row},1),"S/C")&"→"&IF(ISNUMBER(O${row}),ROUND(O${row},1),"S/C")&" m); ","")`,ptxt);
+      sD.getCell(row,17).font={name:F,size:9,color:{argb:"FF94A3B8"}}; piezas[row]=ptxt;
       prevResto=restoI; prevAuto=auto; rd++;
     });
     rango.push([a,rd-1]);
@@ -1477,10 +1483,7 @@ function anRegConstruirXLSX(EJ,opts){
     sM.getCell(row,19).value=fx(`IF(AND(M${row}<=0,O${row}<=0),"D041 ya cubre",IF(O${row}>=M${row},"Se puede completar",IF(O${row}>0,"Solo parcial","Sin excedente")))`.replace("D041",D),
       r.est==="nec0"?D+" ya cubre":r.est==="ok"?"Se puede completar":r.est==="parcial"?"Solo parcial":"Sin excedente");
     let txt="", f="";
-    if(rg){ const parts=[]; r.orig.forEach((o,j)=>{ const dr=rg[0]+j; const dv=(sD.getCell(dr,13).value.result);
-        parts.push(`IF(${DQ}M${dr}>0,${DQ}C${dr}&" "&${DQ}M${dr}&" ("&IF(ISNUMBER(${DQ}G${dr}),ROUND(${DQ}G${dr},1),"S/C")&"→"&IF(ISNUMBER(${DQ}O${dr}),ROUND(${DQ}O${dr},1),"S/C")&" m); ","")`);
-        if(dv>0) txt+=o.alm+" "+dv+" ("+(o.cpm>0?r1(o.ex/o.cpm):"S/C")+"→"+(o.cpm>0?r1((o.ex-dv)/o.cpm):"S/C")+" m); "; });
-      f=parts.join("&"); }
+    if(rg){ const parts=[]; for(let dr=rg[0];dr<=rg[1];dr++){ parts.push(`${DQ}Q${dr}`); txt+=piezas[dr]||""; } f=parts.join("&"); }
     sM.getCell(row,20).value= rg? fx(f,txt) : "";
     for(let k=1;k<=20;k++){ const c=sM.getCell(row,k); c.font={name:F,size:10,color:{argb:"FF"+([5,6,8].includes(k)?AZULD:"1E293B")}}; c.border=bord; if(![10,12].includes(k)&&k>=7) c.fill=fill(GRIS); }
     sM.getCell(row,10).fill=fill(AMAR); sM.getCell(row,12).fill=fill(AMAR);
