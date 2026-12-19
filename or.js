@@ -2148,14 +2148,14 @@ function _orRepConstruir(EJ, alm, opts){
   // ---------- MAESTRO (oculta) y SOLICITUD ADICIONAL ----------
   const mats=Object.keys(DB.materiales||{}); const NM=mats.length+1;
   sMae.addRow(["Catálogo","Descripción","UM","Área","Exist. "+alm,"Exist. "+D]);
-  sMae.getCell(1,7).value="Otros almacenes con existencia";
+  sMae.getCell(1,7).value="Otros almacenes de Pacífico Golfo con existencia";
   const sEx=wb.addWorksheet("Existencias",{state:"hidden"}); sEx.addRow(["Catálogo","Almacén","Existencia"]);
   const codsOtros=new Set();
   mats.forEach(cat=>{ const m=mat(cat), e=DB.existencias?.[cat]||{};
-    const otros=Object.keys(e).filter(a=>a!==alm&&a!==D&&(+e[a]||0)>0).sort((x,y)=>e[y]-e[x]);
+    const otros=Object.keys(e).filter(a=>a!==alm&&a!==D&&(+e[a]||0)>0&&(typeof txEsGolfo!=="function"||txEsGolfo(a))).sort((x,y)=>e[y]-e[x]);
     otros.forEach(a=>{ codsOtros.add(a); sEx.addRow([String(cat),a,+e[a]]); });
     const txt=otros.slice(0,6).map(a=>a+" ("+Math.round(e[a]).toLocaleString("en-US")+")").join(" · ")+(otros.length>6?" · +"+(otros.length-6)+" más":"");
-    sMae.addRow([String(cat),m.desc||"",m.um||"",m.area||"Sin clasificar",e[alm]||0,e[D]||0,txt||"Ningún otro almacén tiene existencia"]); });
+    sMae.addRow([String(cat),m.desc||"",m.um||"",m.area||"Sin clasificar",e[alm]||0,e[D]||0,txt||"Ningún otro almacén de Pacífico Golfo tiene existencia"]); });
   const sLis=wb.addWorksheet("Listas",{state:"hidden"}); sLis.addRow(["Almacén","Nombre"]);
   const listaAlm=[...codsOtros].sort(); listaAlm.forEach(a=>sLis.addRow([a,almName(a)]));
   const NEX=sEx.rowCount, NLI=Math.max(2,listaAlm.length+1);
@@ -2210,7 +2210,7 @@ function _orRepConstruir(EJ, alm, opts){
   }
   const bg2=c=>({fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
   // --- CONSEGUIR EN OTROS ALMACENES (columnas 22-31) ---
-  const NC=[["¿Conseguir fuera de "+D+"?",13],["Cantidad a conseguir",13],["Almacenes con existencia (referencia)",46],["Origen 1",10],["Cant. origen 1",11],["Origen 2",10],["Cant. origen 2",11],["Origen 3",10],["Cant. origen 3",11],["Validación del abasto",46]];
+  const NC=[["¿Conseguir fuera de "+D+"?",13],["Cantidad a conseguir",13],["Almacenes de Pacífico Golfo con existencia (referencia)",46],["Origen 1",10],["Cant. origen 1",11],["Origen 2",10],["Cant. origen 2",11],["Origen 3",10],["Cant. origen 3",11],["Validación del abasto",46]];
   NC.forEach(([t,w],k)=>{ const ce=ad.getCell(5,22+k); ce.value=t; ad.getColumn(22+k).width=w; ce.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ce.fill=fill([2].includes(k)||k===9?"1E293B":"A16207"); ce.alignment={wrapText:true,vertical:"middle",horizontal:"center"}; ce.border=bord; });
   ad.mergeCells("V4:AE4"); ad.getCell("V4").value="CONSEGUIR EN OTROS ALMACENES (lo que no alcanza en "+D+" y se necesita forzosamente)"; ad.getCell("V4").font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; ad.getCell("V4").fill=fill("B45309"); ad.getCell("V4").alignment={horizontal:"center"};
   const EXR=`Existencias!$C$2:$C$${NEX}`, ECR=`Existencias!$A$2:$A$${NEX}`, EAR=`Existencias!$B$2:$B$${NEX}`;

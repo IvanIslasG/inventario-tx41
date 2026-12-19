@@ -324,3 +324,19 @@ window.consumosMensuales={nMeses,almacenes,serieMensual,periodoTxt,aplicar,const
   // Stock objetivo en meses: entre 0.5 y 12.
   window.txStkMeses = function(n){ let v=parseFloat(n); if(!isFinite(v)||v<=0) v=1.5; return Math.min(12,Math.max(0.5,v)); };
 })();
+
+/* ---- Pacífico Golfo: definición oficial (jefa). Áreas del directorio + solo 4 almacenes de Oaxaca (+ Puerto Escondido, que viene en Acapulco). D041 siempre. ---- */
+window.TX_GOLFO_AREAS=["chilpancingo","acapulco","morelos","puebla","tlaxcala","veracruz","cordoba","jalapa"];
+window.TX_GOLFO_EXCL=["A0Y4","VM20"];   // CYCSA Puebla y Almacén Desmontaje: no cuentan para consumos
+window.TX_GOLFO_OAX=["A09O","A09P","A09Q","A09R","A085"];   // Oaxaca I, Pinotepa, Oaxaca II, Huajuapan, Puerto Escondido
+let _txGolfoC=null,_txGolfoK="";
+function txGolfoSet(){
+  const lst=(typeof almList==="function")?almList():[], k=lst.length+"|"+(lst[0]?.clave||"");
+  if(_txGolfoC&&_txGolfoK===k) return _txGolfoC;
+  const sn=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const st=new Set([(typeof DIST==="function")?DIST():"D041"]);
+  for(const a of lst){ if(TX_GOLFO_EXCL.includes(a.clave)) continue; if(TX_GOLFO_AREAS.includes(sn(a.centro_desc||a.centro))||TX_GOLFO_OAX.includes(a.clave)) st.add(a.clave); }
+  _txGolfoC=st; _txGolfoK=k; return st;
+}
+window.txGolfoSet=txGolfoSet;
+window.txEsGolfo=a=>txGolfoSet().has(a);
