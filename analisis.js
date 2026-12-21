@@ -393,10 +393,12 @@ function modAnalisis(){
         <div style="display:grid;gap:6px">
           <button class="btn" id="an-reg-analizar">Analizar lista pegada</button>
           <label class="btn" style="cursor:pointer;text-align:center">Subir Excel o CSV<input type="file" id="an-reg-file" accept=".xlsx,.xls,.csv" style="display:none"></label>
-          <button class="linkish" id="an-reg-limpiar" style="color:#c0392b">Limpiar lista</button>
+        </div>
+      </div>
         </div>
       </div>
       <div class="controls" id="an-reg-det" style="align-items:flex-end;flex-wrap:wrap;gap:10px">
+        <button class="linkish" id="an-reg-limpiar" style="color:#c0392b;align-self:center" title="Borra la lista de materiales y las cantidades editadas">Limpiar lista</button>
         <b style="font-size:13px;align-self:center">O detectar automáticamente:</b>
         <label class="an-f"><span>Meses inv. de Pacífico Golfo ≥</span><input type="number" id="an-reg-minred" value="3" min="0.5" step="0.5"></label>
         <label class="an-f"><span>Meses inv. en D041 &lt;</span><input type="number" id="an-reg-maxd" value="2" min="0" step="0.5"></label>
@@ -404,8 +406,6 @@ function modAnalisis(){
         <button class="btn" id="an-reg-detectar">Detectar materiales</button>
         <button class="btn" id="an-reg-panorama" title="Analiza TODOS los catálogos con consumo o existencia en Pacífico Golfo y dice qué hacer con cada uno">Panorama general (todos los catálogos)</button>
         <small style="color:var(--muted);flex-basis:100%">Busca los catálogos con consumo donde todo Pacífico Golfo tiene meses de inventario suficientes pero D041 casi no tiene. Es la lista que se arma a mano con las columnas «mdinv Golfo Pacífico» y «mdinv Dist Pue».</small>
-      </div>
-        </div>
       </div>
       <div class="controls">
         <input type="search" id="an-reg-buscar" placeholder="Filtrar por catálogo, descripción o nombre genérico…">
