@@ -142,6 +142,28 @@ const AN_CSS = `
 .an .an-warn{margin-top:8px;padding:8px 12px;background:#fff8e6;border:1px solid #ecc766;border-left:4px solid #e0a526;border-radius:8px;font-size:12.5px;color:#6b4a00}
 .an .an-meta{margin-top:8px;font-size:11.8px;color:var(--an-mut)}
 .an .an-seg{display:inline-flex;border:1px solid var(--an-line);border-radius:9px;overflow:hidden;background:#fff}.an .an-seg button{border:0;background:transparent;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--an-mut);cursor:pointer}.an .an-seg button.on{background:#0a4ea3;color:#fff}.an .an-seg button+button{border-left:1px solid var(--an-line)}
+.an .anm-bk{position:fixed;inset:0;background:rgba(15,27,45,.48);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}
+.an .anm{background:#fff;color:var(--an-ink);border-radius:14px;width:min(900px,100%);max-height:94vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.an .anm-h{padding:16px 20px 12px;border-bottom:1px solid var(--an-line);display:flex;gap:12px;align-items:flex-start}
+.an .anm-h h3{margin:0 0 2px;font-size:16px;font-weight:700}.an .anm-h p{margin:0;font-size:12.5px;color:var(--an-mut)}
+.an .anm-x{margin-left:auto;border:0;background:none;font-size:22px;line-height:1;color:var(--an-mut);cursor:pointer;padding:0 4px}
+.an .anm-top{padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:#f7f9fc;border-bottom:1px solid var(--an-line);font-size:13px}
+.an .anm-top input{width:96px;text-align:right;height:30px;border:1px solid var(--an-line);border-radius:7px;padding:0 8px;font:inherit;font-weight:700}
+.an .anm-body{overflow:auto;padding:4px 20px 8px}
+.an .anm-body table{width:100%;border-collapse:collapse;font-size:13px}
+.an .anm-body th{position:sticky;top:0;background:#fff;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--an-mut);padding:8px 8px;border-bottom:1px solid var(--an-line);white-space:normal;line-height:1.2}
+.an .anm-body th:first-child,.an .anm-body td:first-child{text-align:left}
+.an .anm-body td{padding:7px 8px;border-bottom:1px solid #f0f3f7;text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
+.an .anm-body tr.sel td{background:#f2f7ff}
+.an .anm-body input.anm-q{width:88px;text-align:right;height:30px;border:1px solid var(--an-line);border-radius:7px;padding:0 8px;font:inherit;font-weight:700}
+.an .anm-body input.anm-q:focus,.an .anm-top input:focus{outline:2px solid #9dc0ee;border-color:#0a4ea3}
+.an .anm-warn{display:block;font-size:11px;color:#8a5a00;font-weight:600;margin-top:2px}
+.an .anm-f{padding:12px 20px;border-top:1px solid var(--an-line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.an .anm-chip{padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:700;background:#eef1f5}
+.an .anm-chip.ok{background:#e5f4ec;color:#166a3d}.an .anm-chip.mal{background:#fdecea;color:#a12626}
+.an .btn.pri{background:#0a4ea3;color:#fff;box-shadow:none}.an .btn.pri:hover{background:#083f85;color:#fff}
+.an .an-crit-plan-t{font-size:11.5px;font-weight:700;color:#166a3d;margin-top:4px}
+.an .an-plan-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 10px;padding:9px 14px;background:#f2f7ff;border:1px solid #cfe0f7;border-radius:10px;font-size:13px}
 .an .an-sub{display:block;font-size:10.8px;color:var(--an-mut);margin-top:2px}
 .an .an-rojo{color:#a12626;font-weight:600}.an .an-ambar{color:#8a5a00;font-weight:600}
 .an .an-how{margin-top:12px;font-size:12.5px;color:var(--an-mut)}
@@ -324,6 +346,7 @@ function modAnalisis(){
         <label class="an-f"><span>Área</span><select id="an-crit-area"><option value="">Todas</option>${AREAS.concat(["Sin clasificar"]).map(a=>`<option>${a}</option>`).join("")}</select></label>
         <label class="an-f"><span>Ordenar por</span><select id="an-crit-ord"><option value="meses">Más críticos primero</option><option value="demanda">Mayor consumo</option><option value="cantidad">Más piezas por reponer</option><option value="cat">Catálogo</option></select></label>
       </div>
+      <div id="an-crit-plan"></div>
       <div id="an-crit-resumen"></div>
       <div class="panel"><div class="panel-head"><h2>Panorama de materiales críticos</h2><span class="pill" id="an-crit-count"></span></div>
         <div class="scroll" id="an-tabla-crit"></div></div>
@@ -336,6 +359,7 @@ function modAnalisis(){
         <li><b>Cubierto por sustituto</b> = es crítico, pero sumando los catálogos de su mismo Nombre Genérico sí se alcanza el umbral; no hace falta reponerlo.</li>
         <li><b>Cantidad sugerida</b> = stock obj. × CPM Pacífico Golfo − existencia (de Pacífico Golfo o de D041, según lo que elijas).</li>
         <li><b>Se puede recuperar</b> = lo que los almacenes tienen por encima de sus meses de excedente, hasta la cantidad sugerida. <b>Falta reponer</b> = lo que no cubre ese excedente: hay que comprarlo o conseguirlo fuera de Pacífico Golfo.</li>
+        <li><b>Elegir de dónde</b>: en cada material crítico, el botón abre una ventana con los almacenes que tienen existencia y cuánto. Escribes cuánto tomar de cada uno (o usas «Sugerir reparto», que respeta el excedente) y la ventana te dice cuánto falta. Lo elegido forma el <b>plan de traslado</b>, que se puede exportar y viaja dentro de los Excel de Críticos.</li>
         <li>Un consumo negativo (ajustes del origen) se trata como «sin consumo» y esos materiales no aparecen.</li>
       </ul></details>`}
     </div>
@@ -969,6 +993,8 @@ function anExportarCat(){
    ==================================================================================== */
 let anCritAlc="golfo", anCritUmb=1, anCritDatos=[], anCritGrupos=[], anCritVista="cat", anCritAbierto=new Set(), anCritLim=AN_LOTE, anCritInfo={};
 const AN_CRIT_NIV={ag:["r","Agotado"],mc:["r","Muy crítico"],cr:["a","Crítico"],sus:["g","Cubierto por sustituto"],ok:["v","No crítico"]};
+const anCritBtn=(cat,need)=>{ const sel=anCritSel[cat]; if(sel){ const t=Object.values(sel.tomas).reduce((a,b)=>a+b,0), n=Object.keys(sel.tomas).length; return `<div class="an-crit-plan-t">✓ Elegido: ${anCritF(t)} de ${n} almacén${n===1?"":"es"}${t<sel.need?" (falta "+anCritF(sel.need-t)+")":""} <button type="button" class="linkish an-crit-ori" data-c="${cat}" data-n="${need}">Editar</button></div>`; }
+  return `<div style="margin-top:5px"><button type="button" class="btn an-crit-ori" data-c="${cat}" data-n="${need}">Elegir de dónde</button></div>`; };
 const anCritF=n=>n==null||isNaN(n)?"—":Math.round(n).toLocaleString("es-MX");
 const anCritM=n=>n==null?"S/C":(Math.round(n*10)/10).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1});
 function anCritCalc(){
@@ -1062,6 +1088,7 @@ function anCritFiltradasG(){
         : (a,b)=>O[a.niv]-O[b.niv] || a.m-b.m || b.cpm-a.cpm);
   return f;
 }
+function anCritEnlazar(wrap){ wrap.querySelectorAll(".an-crit-ori").forEach(b=>b.onclick=e=>{ e.stopPropagation(); anCritAbrir(b.dataset.c,+b.dataset.n); }); anCritPlanBar(); }
 function anCritPintar(recalc){
   const wrap=document.getElementById("an-tabla-crit"), rs=document.getElementById("an-crit-resumen"); if(!wrap) return;
   if(recalc!==false) anCritCalc();
@@ -1099,12 +1126,13 @@ function anCritPintar(recalc){
       const who=r.traer>0?`<small class="an-sub">${r.orig.slice(0,4).map(o=>o.alm+" "+anCritF(o.exceso)).join(" · ")}${r.orig.length>4?" …":""}</small>`:"";
       return `<tr><td><span class="an-badge ${cl}">${lab}</span></td><td class="num">${r.cat}</td>
       <td style="font-size:12.5px;min-width:190px;max-width:250px;white-space:normal">${esc(r.desc)}<small class="an-sub">${esc(r.ng&&r.ng!=="SIN SUSTITUTO"?r.ng:"")}${r.area?" · "+esc(r.area):""} · UM: ${esc(r.um)}</small></td>
-      <td style="font-size:12px;min-width:210px;max-width:260px;white-space:normal">${esc(r.accion)||"—"}${who}</td>
+      <td style="font-size:12px;min-width:210px;max-width:260px;white-space:normal">${esc(r.accion)||"—"}${who}${r.critico?anCritBtn(r.cat,r.sug):""}</td>
       <td class="r num">${anCritM(r.cpm)}</td><td class="r num">${anCritF(r.exD+r.exO)}</td>
       <td ${hl(r.mG,!esD)}>${anCritM(r.mG)}</td><td class="r num">${anCritF(r.exD)}</td><td ${hl(r.mD,esD)}>${anCritM(r.mD)}</td>
       <td class="r num"><b>${r.critico?anCritF(r.sug):"—"}</b></td><td class="r num">${r.critico&&r.traer>0?anCritF(r.traer):"—"}</td>
       <td class="r num" style="${r.critico&&!r.cubierto&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&!r.cubierto&&r.falta>0?anCritF(r.falta):"—"}</td></tr>`; }).join("")}</tbody></table>${filas.length>vis.length?`<div style="padding:10px;text-align:center"><button class="btn" id="an-crit-mas">Mostrar ${AN_LOTE} más (${(filas.length-vis.length).toLocaleString("es-MX")} restantes)</button></div>`:""}`;
   document.getElementById("an-crit-mas")?.addEventListener("click",()=>{ anCritLim+=AN_LOTE; anCritPintar(false); });
+  anCritEnlazar(wrap);
 }
 
 /* ---- Vista agrupada por Nombre Genérico ---- */
@@ -1132,12 +1160,12 @@ function anCritPintarG(wrap,rs){
       :`<b>${esc(r.ng)}</b><small class="an-sub">${r.nCat} catálogo${r.nCat===1?"":"s"}${r.nCons<r.nCat?` (${r.nCons} con consumo)`:""} · ${esc(r.areas.join(", "))}</small>`;
     let h=`<tr ${exp?`class="an-crit-g" data-k="${esc(r.key)}" style="cursor:pointer"`:""}><td><span class="an-badge ${cl}">${lab}</span></td>
       <td style="font-size:12.5px;min-width:200px;max-width:260px;white-space:normal">${exp?`<span style="color:var(--an-mut);margin-right:5px">${abierto?"▾":"▸"}</span>`:""}${nombre}</td>
-      <td style="font-size:12px;min-width:210px;max-width:260px;white-space:normal">${esc(r.accion)||"—"}${who}</td>
+      <td style="font-size:12px;min-width:210px;max-width:260px;white-space:normal">${esc(r.accion)||"—"}${who}${!r.critico?"":(r.mi.length===1?anCritBtn(r.mi[0].cat,r.sug):`<small class="an-sub">Abre el grupo ▸ y elige de dónde conseguir cada catálogo</small>`)}</td>
       <td class="r num">${anCritM(r.cpm)}</td><td class="r num">${anCritF(r.exD+r.exO)}</td>${celM(r.mG,!esD)}<td class="r num">${anCritF(r.exD)}</td>${celM(r.mD,esD)}
       <td class="r num"><b>${r.critico?anCritF(r.sug):"—"}</b></td><td class="r num">${r.critico&&r.traer>0?anCritF(r.traer):"—"}</td>
       <td class="r num" style="${r.critico&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&r.falta>0?anCritF(r.falta):"—"}</td></tr>`;
-    if(exp&&abierto) h+=`<tr class="an-crit-det"><td></td><td colspan="10" style="padding:6px 10px 12px 26px;background:#fbfcfe"><table style="width:100%;font-size:12px"><thead><tr><th>Catálogo</th><th>Descripción</th><th>UM</th><th class="r">CPM Pacífico Golfo</th><th class="r">Exist. Pacífico Golfo</th><th class="r">Meses inv. Pacífico Golfo</th><th class="r">Exist. ${D}</th><th class="r">Meses inv. ${D}</th><th class="r">Excedente en almacenes</th></tr></thead><tbody>${
-      r.mi.map(m=>`<tr><td class="num">${m.cat}</td><td style="white-space:normal">${esc(m.desc)}</td><td>${esc(m.um)}</td><td class="r num">${m.cpm>0?anCritM(m.cpm):"Sin consumo"}</td><td class="r num">${anCritF(m.exD+m.exO)}</td><td class="r num">${m.cpm>0?anCritM((m.exD+m.exO)/m.cpm):"S/C"}</td><td class="r num">${anCritF(m.exD)}</td><td class="r num">${m.cpm>0?anCritM(m.exD/m.cpm):"S/C"}</td><td class="r num">${m.exc>0?anCritF(m.exc):"—"}</td></tr>`).join("")}</tbody></table></td></tr>`;
+    if(exp&&abierto) h+=`<tr class="an-crit-det"><td></td><td colspan="10" style="padding:6px 10px 12px 26px;background:#fbfcfe"><table style="width:100%;font-size:12px"><thead><tr><th>Catálogo</th><th>Descripción</th><th>UM</th><th class="r">CPM Pacífico Golfo</th><th class="r">Exist. Pacífico Golfo</th><th class="r">Meses inv. Pacífico Golfo</th><th class="r">Exist. ${D}</th><th class="r">Meses inv. ${D}</th><th class="r">Excedente en almacenes</th><th></th></tr></thead><tbody>${
+      r.mi.map(m=>`<tr><td class="num">${m.cat}</td><td style="white-space:normal">${esc(m.desc)}</td><td>${esc(m.um)}</td><td class="r num">${m.cpm>0?anCritM(m.cpm):"Sin consumo"}</td><td class="r num">${anCritF(m.exD+m.exO)}</td><td class="r num">${m.cpm>0?anCritM((m.exD+m.exO)/m.cpm):"S/C"}</td><td class="r num">${anCritF(m.exD)}</td><td class="r num">${m.cpm>0?anCritM(m.exD/m.cpm):"S/C"}</td><td class="r num">${m.exc>0?anCritF(m.exc):"—"}</td><td style="white-space:normal;min-width:130px">${r.critico?anCritBtn(m.cat,r.sug):""}</td></tr>`).join("")}</tbody></table></td></tr>`;
     return h; };
   wrap.innerHTML=`<table><thead><tr><th>Nivel</th><th>Nombre genérico</th><th>Qué hacer</th>
     ${TH} title="Consumo mensual de TODOS los catálogos del grupo en todo Pacífico Golfo, últimos ${N} meses">CPM Pacífico Golfo</th>
@@ -1149,6 +1177,7 @@ function anCritPintarG(wrap,rs){
     ${TH} title="Lo que no cubre el excedente: hay que comprar o conseguirlo fuera de Pacífico Golfo">Falta reponer</th>
     </tr></thead><tbody>${vis.map(filaHTML).join("")}</tbody></table>${filas.length>vis.length?`<div style="padding:10px;text-align:center"><button class="btn" id="an-crit-mas">Mostrar ${AN_LOTE} más (${(filas.length-vis.length).toLocaleString("es-MX")} restantes)</button></div>`:""}`;
   document.getElementById("an-crit-mas")?.addEventListener("click",()=>{ anCritLim+=AN_LOTE; anCritPintar(false); });
+  anCritEnlazar(wrap);
   wrap.querySelectorAll("tr.an-crit-g").forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.k; anCritAbierto.has(k)?anCritAbierto.delete(k):anCritAbierto.add(k); anCritPintar(false); });
 }
 
@@ -1164,6 +1193,7 @@ function anCritConstruirXLSXG(EJ,opts){
   const wb=new EJ.Workbook(); wb.creator="TX41"; wb.calcProperties={fullCalcOnLoad:true};
   const sM=wb.addWorksheet("Críticos por nombre genérico",{properties:{tabColor:{argb:"FFB91C1C"}},views:[{showGridLines:false}]});
   const sC=wb.addWorksheet("Catálogos del grupo",{properties:{tabColor:{argb:"FFB45309"}},views:[{showGridLines:false}]});
+  anCritHojaPlan(wb);
   const sR=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
   const Q="'Críticos por nombre genérico'!", HM=8, M0=9, MN=M0+filas.length-1, NC=18;
   const colMes=esD?"L":"K", colEx=esD?"H":"J";
@@ -1258,6 +1288,127 @@ function anCritConstruirXLSXG(EJ,opts){
   return {wb,info:{filas:filas.length,catalogos:rc-HC-1}};
 }
 
+
+/* ===== Elegir de dónde conseguir un material crítico (ventana emergente) ===== */
+let anCritSel=(()=>{ try{ return JSON.parse(localStorage.getItem("an_crit_sel")||"{}")||{}; }catch(e){ return {}; } })();
+const anCritSelGuardar=()=>{ try{ localStorage.setItem("an_crit_sel",JSON.stringify(anCritSel)); }catch(e){} };
+const anCritHayPlan=()=>Object.keys(anCritSel).length>0;
+// Almacenes con existencia del catálogo (sin D041), con su excedente disponible
+function anCritOrigenes(cat,fuera){
+  const N=anVentana(), obj=anMStk(), umb=Math.max(anUmb(),obj), D=DIST(), eCat=DB.existencias?.[cat]||{}, g=anGolfoSet();
+  const lista=[];
+  for(const a in eCat){ if(a===D) continue; const ex=Math.floor(Math.max(0,eCat[a]||0)); if(ex<=0) continue;
+    const dentro=g.has(a); if(!dentro&&!fuera) continue;
+    const cpm=Math.max(0,anCons(a,cat))/N, exceso=Math.min(ex,Math.floor((cpm>0?Math.max(0,ex-umb*cpm):ex)+1e-9));
+    lista.push({alm:a,nombre:anNombre(a),ex,cpm,mInv:cpm>0?ex/cpm:null,exceso,dentro}); }
+  lista.sort((x,y)=>y.exceso-x.exceso||y.ex-x.ex);
+  return {lista,umb,hayFuera:Object.keys(eCat).some(a=>a!==D&&(eCat[a]||0)>0&&!g.has(a)),exD:Math.floor(Math.max(0,eCat[D]||0))};
+}
+function anCritAbrir(cat,need0){
+  document.getElementById("anm-root")?.remove();
+  const root=document.createElement("div"); root.id="anm-root"; root.className="an"; root.style.animation="none"; document.body.appendChild(root);
+  const m=mat(cat), D=DIST(), N=anVentana(), esc=anEsc, F=anCritF;
+  const guard=anCritSel[cat];
+  let fuera=!!(guard&&guard.fuera);
+  const tomas={}; if(guard) for(const a in guard.tomas) tomas[a]=guard.tomas[a];
+  let need=guard?guard.need:Math.max(0,Math.round(need0||0));
+  const bk=document.createElement("div"); bk.id="anm-bk"; bk.className="anm-bk";
+  bk.innerHTML=`<div class="anm" role="dialog" aria-modal="true" aria-labelledby="anm-t">
+    <div class="anm-h"><div><h3 id="anm-t">¿De dónde conseguir este material?</h3><p><b>${esc(String(cat))}</b> · ${esc(m.desc||"")} · UM: ${esc(m.um||"")}</p></div><button type="button" class="anm-x" id="anm-cerrar" aria-label="Cerrar">×</button></div>
+    <div class="anm-top" id="anm-top"></div>
+    <div class="anm-body" id="anm-body"></div>
+    <div class="anm-f" id="anm-f"></div></div>`;
+  root.appendChild(bk);
+  const cerrar=()=>{ root.remove(); document.removeEventListener("keydown",onKey); };
+  const onKey=e=>{ if(e.key==="Escape") cerrar(); };
+  document.addEventListener("keydown",onKey);
+  bk.addEventListener("mousedown",e=>{ if(e.target===bk) cerrar(); });
+  bk.querySelector("#anm-cerrar").onclick=cerrar;
+  const total=()=>Object.values(tomas).reduce((a,b)=>a+b,0);
+  const pintarResumen=()=>{
+    const S=total(), falta=Math.max(0,need-S), sobra=Math.max(0,S-need);
+    bk.querySelector("#anm-f").innerHTML=`<span class="anm-chip">Necesito: ${F(need)}</span><span class="anm-chip ${S>0?"ok":""}">Elegido: ${F(S)}</span>
+      ${need>0?(falta>0?`<span class="anm-chip mal">Todavía falta: ${F(falta)}</span>`:`<span class="anm-chip ok">${sobra>0?"Cubierto (sobran "+F(sobra)+")":"Cubierto"}</span>`):""}
+      <span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn" id="anm-borrar" ${guard?"":"style='display:none'"}>Quitar elección</button><button type="button" class="btn" id="anm-cancel">Cancelar</button><button type="button" class="btn pri" id="anm-ok" ${S>0?"":"disabled"}>Guardar elección</button></span>`;
+    bk.querySelector("#anm-cancel").onclick=cerrar;
+    bk.querySelector("#anm-borrar").onclick=()=>{ delete anCritSel[cat]; anCritSelGuardar(); cerrar(); anCritPintar(false); };
+    bk.querySelector("#anm-ok").onclick=()=>{ const t={}; for(const a in tomas) if(tomas[a]>0) t[a]=tomas[a];
+      if(!Object.keys(t).length){ delete anCritSel[cat]; } else anCritSel[cat]={need,tomas:t,fuera}; anCritSelGuardar(); cerrar(); anCritPintar(false); };
+  };
+  const pintar=()=>{
+    const o=anCritOrigenes(cat,fuera);
+    bk.querySelector("#anm-top").innerHTML=`<span>Existencia hoy en <b>${D}</b>: <b>${F(o.exD)}</b></span>
+      <label>Cantidad que necesito: <input type="number" min="0" step="1" id="anm-need" value="${need}"></label>
+      <button type="button" class="btn" id="anm-auto" title="Reparte lo que necesitas entre los almacenes que más excedente tienen, sin dejarlos cortos">Sugerir reparto</button>
+      <button type="button" class="linkish" id="anm-limpia">Limpiar</button>
+      ${o.hayFuera?`<label style="margin-left:auto;font-size:12px"><input type="checkbox" id="anm-fuera" ${fuera?"checked":""}> Incluir almacenes fuera de Pacífico Golfo</label>`:""}`;
+    const body=bk.querySelector("#anm-body");
+    bk.querySelector("#anm-top").insertAdjacentHTML("beforeend",`<span style="flex-basis:100%;font-size:12px;color:var(--an-mut)">«Disponible» es lo que cada almacén puede ceder sin quedar por debajo de ${o.umb} meses de su propio consumo. Puedes tomar más, pero el almacén se queda corto: la columna «Le quedan» te avisa.</span>`);
+    if(!o.lista.length){ body.innerHTML=`<div style="padding:26px;text-align:center;color:var(--an-mut)">Ningún almacén de ${fuera?"la base":"Pacífico Golfo"} tiene existencia de este catálogo (aparte de ${D}).<br>Habría que reponerlo (compra) o conseguirlo fuera.</div>`; }
+    else body.innerHTML=`<table><thead><tr><th>Almacén</th><th>Existencia</th><th title="Consumo promedio mensual del almacén (últimos ${N} meses)">Consumo mensual</th><th title="Existencia ÷ consumo mensual">Meses de stock hoy</th><th title="Lo que tiene por encima de ${o.umb} meses de su consumo; se puede sacar sin dejarlo corto">Disponible (excedente)</th><th>Cuánto tomar</th><th title="Meses de stock que le quedan al almacén">Le quedan (meses)</th></tr></thead><tbody>${
+      o.lista.map(x=>{ const t=tomas[x.alm]||0; const md=x.cpm>0?(x.ex-t)/x.cpm:null;
+        return `<tr class="${t>0?"sel":""}" data-a="${x.alm}"><td><b>${x.alm}</b> · ${esc(x.nombre)}${x.dentro?"":'<span class="anm-warn">Fuera de Pacífico Golfo</span>'}</td><td>${F(x.ex)}</td><td>${x.cpm>0?anCritM(x.cpm):"Sin consumo"}</td><td>${x.mInv==null?"S/C":anCritM(x.mInv)}</td>
+        <td><b>${F(x.exceso)}</b>${x.exceso>0?` <button type="button" class="linkish anm-todo" data-a="${x.alm}" data-v="${x.exceso}" title="Tomar todo el excedente">usar</button>`:""}</td>
+        <td><input type="number" class="anm-q" min="0" max="${x.ex}" step="1" data-a="${x.alm}" value="${t||""}" placeholder="0">${t>x.exceso?`<span class="anm-warn">Toma más de su excedente</span>`:""}</td>
+        <td style="${t>0&&md!=null&&md<o.umb?"color:#a12626;font-weight:700":""}">${md==null?(t>0?"S/C":"—"):anCritM(md)}</td></tr>`; }).join("")}</tbody></table>`;
+    const tope=a=>o.lista.find(x=>x.alm===a).ex;
+    const set=(a,v)=>{ v=Math.max(0,Math.min(tope(a),Math.round(v)||0)); if(v>0) tomas[a]=v; else delete tomas[a]; };
+    body.querySelectorAll(".anm-q").forEach(i=>i.onchange=()=>{ set(i.dataset.a,parseFloat(i.value)); setTimeout(pintar,0); });
+    body.querySelectorAll(".anm-todo").forEach(b=>b.onclick=()=>{ set(b.dataset.a,+b.dataset.v); setTimeout(pintar,0); });
+    bk.querySelector("#anm-need").onchange=e=>{ need=Math.max(0,Math.round(parseFloat(e.target.value)||0)); setTimeout(pintarResumen,0); };
+    bk.querySelector("#anm-auto").onclick=()=>{ for(const a in tomas) delete tomas[a]; let resto=need; for(const x of o.lista){ if(resto<=0) break; const t=Math.min(x.exceso,resto); if(t>0){ tomas[x.alm]=t; resto-=t; } } pintar(); };
+    bk.querySelector("#anm-limpia").onclick=()=>{ for(const a in tomas) delete tomas[a]; pintar(); };
+    bk.querySelector("#anm-fuera")?.addEventListener("change",e=>{ fuera=e.target.checked; if(!fuera) for(const a of Object.keys(tomas)) if(!anGolfoSet().has(a)) delete tomas[a]; pintar(); });
+    pintarResumen();
+  };
+  pintar();
+  setTimeout(()=>bk.querySelector(".anm-q")?.focus(),30);
+}
+// Filas del plan (con la existencia actual): una por almacén de origen
+function anCritPlanFilas(){
+  const out=[], N=anVentana(), D=DIST();
+  for(const cat of Object.keys(anCritSel).sort()){
+    const sel=anCritSel[cat], m=mat(cat)||{}, o=anCritOrigenes(cat,true), por=Object.fromEntries(o.lista.map(x=>[x.alm,x]));
+    const alms=Object.keys(sel.tomas).filter(a=>por[a]&&sel.tomas[a]>0);
+    const total=alms.reduce((s,a)=>s+Math.min(sel.tomas[a],por[a].ex),0);
+    alms.forEach((a,i)=>{ const x=por[a], t=Math.min(sel.tomas[a],x.ex), md=x.cpm>0?(x.ex-t)/x.cpm:null;
+      out.push({cat,desc:m.desc||"",um:m.um||"",need:sel.need,total,falta:Math.max(0,sel.need-total),primera:i===0,alm:a,nombre:x.nombre,ex:x.ex,exceso:x.exceso,t,mAntes:x.mInv,mDesp:md,aviso:t>x.exceso?"Toma más de su excedente":(md!=null&&md<o.umb?"Lo deja con pocos meses":""),fuera:!x.dentro}); });
+  }
+  return out;
+}
+function anCritPlanBar(){
+  const el=document.getElementById("an-crit-plan"); if(!el) return;
+  if(!anCritHayPlan()){ el.innerHTML=""; return; }
+  const f=anCritPlanFilas(), nMat=new Set(f.map(r=>r.cat)).size, nSin=new Set(f.filter(r=>r.falta>0).map(r=>r.cat)).size;
+  el.innerHTML=`<div class="an-plan-bar"><b>Plan de traslado:</b> ${nMat} material${nMat===1?"":"es"} · ${f.length} movimiento${f.length===1?"":"s"} desde almacenes hacia ${DIST()}${nSin?` · <span style="color:#a12626;font-weight:700">${nSin} sin cubrir completo</span>`:""}
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="btn" id="an-plan-exp">${AN_ICON.dl} Exportar plan</button><button class="linkish" id="an-plan-borrar">Borrar plan</button></span></div>`;
+  document.getElementById("an-plan-exp").onclick=anCritExportarPlan;
+  document.getElementById("an-plan-borrar").onclick=()=>{ if(confirm("¿Borrar todo el plan de traslado? No se puede deshacer.")){ anCritSel={}; anCritSelGuardar(); anCritPintar(false); } };
+}
+function anCritExportarPlan(){
+  const f=anCritPlanFilas(); if(!f.length){ alert("El plan está vacío."); return; }
+  const D=DIST();
+  descargarXLSX([[`Plan de traslado hacia ${D} · materiales críticos`],[`Generado el ${new Date().toLocaleDateString("es-MX")}. «Cantidad a tomar» es lo que se pedirá a cada almacén; los meses de stock son los que le quedan después.`],[],
+    ["Catálogo","Descripción","UM","Cantidad necesaria","Almacén origen","Nombre del almacén","Existencia en origen","Excedente disponible","Cantidad a tomar","Meses de stock hoy","Meses de stock después","Total elegido del material","Falta por cubrir","Aviso"],
+    ...f.map(r=>[r.cat,r.desc,r.um,r.need,r.alm,r.nombre+(r.fuera?" (fuera de Pacífico Golfo)":""),r.ex,r.exceso,r.t,r.mAntes==null?"Sin consumo":+r.mAntes.toFixed(1),r.mDesp==null?"Sin consumo":+r.mDesp.toFixed(1),r.primera?r.total:"",r.primera?r.falta:"",r.aviso])
+  ],"Plan de traslado",`Plan_de_traslado_${fechaTag()}`);
+}
+// Hoja «Plan de traslado» para los Excel de Críticos (solo si hay plan)
+function anCritHojaPlan(wb){
+  const f=anCritPlanFilas(); if(!f.length) return;
+  const F="Calibri", fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:"FF"+c}}), thin={style:"thin",color:{argb:"FFD5DBE5"}}, bord={top:thin,left:thin,bottom:thin,right:thin};
+  const ws=wb.addWorksheet("Plan de traslado",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false,state:"frozen",ySplit:4}]});
+  ws.mergeCells("A1:N1"); ws.getCell("A1").value=`Plan de traslado hacia ${DIST()}`; ws.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF0A4EA3"}}; ws.getRow(1).height=28;
+  ws.mergeCells("A2:N2"); ws.getCell("A2").value="Lo que se eligió en la app: de qué almacén se tomará cada material y cuánto. Son datos fijos de ese momento; no se recalculan."; ws.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}};
+  const enc=["Catálogo","Descripción","UM","Cantidad necesaria","Almacén origen","Nombre del almacén","Existencia en origen","Excedente disponible","Cantidad a tomar","Meses de stock hoy","Meses de stock después","Total elegido del material","Falta por cubrir","Aviso"], w=[10,38,6,12,10,26,12,12,12,11,12,12,12,26];
+  enc.forEach((t,k)=>{ const c=ws.getCell(4,k+1); c.value=t; c.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill("1E293B"); c.alignment={wrapText:true,vertical:"middle",horizontal:"center"}; c.border=bord; ws.getColumn(k+1).width=w[k]; });
+  ws.getRow(4).height=40;
+  f.forEach((r,i)=>{ const row=5+i, v=[String(r.cat),r.desc,r.um,r.need,r.alm,r.nombre+(r.fuera?" (fuera de Pacífico Golfo)":""),r.ex,r.exceso,r.t,r.mAntes==null?"Sin consumo":r.mAntes,r.mDesp==null?"Sin consumo":r.mDesp,r.primera?r.total:"",r.primera?r.falta:"",r.aviso];
+    v.forEach((x,k)=>{ const c=ws.getCell(row,k+1); c.value=x; c.font={name:F,size:10,bold:[8].includes(k)}; c.border=bord; if([3,6,7,8,11,12].includes(k)) c.numFmt="#,##0"; if([9,10].includes(k)){ c.numFmt="0.0"; c.alignment={horizontal:"right"}; } });
+    if(r.falta>0&&r.primera) ws.getCell(row,13).font={name:F,size:10,bold:true,color:{argb:"FFA12626"}}; });
+  ws.autoFilter={from:{row:4,column:1},to:{row:4,column:14}};
+}
+
 let _anCritOcupado=false;
 async function anCritExportarExcel(){
   if(_anCritOcupado) return;
@@ -1284,6 +1435,7 @@ function anCritConstruirXLSX(EJ,opts){
   const R1=x=>Math.round(x*10)/10;
   const wb=new EJ.Workbook(); wb.creator="TX41"; wb.calcProperties={fullCalcOnLoad:true};
   const sM=wb.addWorksheet("Críticos",{properties:{tabColor:{argb:"FFB91C1C"}},views:[{showGridLines:false}]});
+  anCritHojaPlan(wb);
   const sR=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
   const Q="'Críticos'!", HM=8, M0=9, MN=M0+filas.length-1, NC=21;
   const colMes=esD?"N":"M", colEx=esD?"J":"L";
