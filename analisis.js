@@ -1992,8 +1992,10 @@ function anRegConstruirXLSX(EJ,opts){
   const r1=x=>String(Math.round(x*10)/10);
   const wb=new EJ.Workbook(); wb.creator="TX41"; wb.calcProperties={fullCalcOnLoad:true};
   const sM=wb.addWorksheet("Regreso a D041",{properties:{tabColor:{argb:"FF0A4EA3"}},views:[{showGridLines:false}]});
+  const sV=wb.addWorksheet("Devolver por almacén",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
   const sD=wb.addWorksheet("Detalle por almacén",{properties:{tabColor:{argb:"FFB45309"}},views:[{showGridLines:false}]});
   const sR=wb.addWorksheet("Resumen",{properties:{tabColor:{argb:"FF15803D"}},views:[{showGridLines:false}]});
+  const devRows=[];
   const MQ="'Regreso a D041'!", DQ="'Detalle por almacén'!";
   const HM=8, M0=9, MN=M0+datos.length-1;           // hoja principal: encabezado fila 8, datos desde 9
   const HD=4, D0=5;                                  // detalle: encabezado fila 4, datos desde 5
@@ -2031,6 +2033,7 @@ function anRegConstruirXLSX(EJ,opts){
       sD.getCell(row,11).value= i===0? fx(`${MQ}$M$${mr}-SUM(J${a}:J${a+r.orig.length-1})`,restoI) : fx(`K${row-1}-L${row-1}`,restoI);
       sD.getCell(row,12).value=fx(`IF(I${row}<>"",0,MAX(0,MIN(H${row},K${row})))`,auto);
       sD.getCell(row,13).value=fx(`J${row}+L${row}`,dev);
+      if(dev>0) devRows.push({alm:o.alm,cat:r.cat,desc:r.desc,um:r.um||"",row,dev});
       sD.getCell(row,14).value=fx(`E${row}-M${row}`,desp);
       sD.getCell(row,15).value=fx(`IF(F${row}>0,N${row}/F${row},"S/C")`,mDesp);
       const aviso= (o.cpm>0&&mDesp<U-1e-9)?"Queda por debajo de "+U+" meses":(dev>o.exceso?"Devuelve más que su excedente":"");
@@ -2122,6 +2125,29 @@ function anRegConstruirXLSX(EJ,opts){
   sM.addConditionalFormatting({ref:`P${M0}:P${MN}`,rules:[{type:"expression",formulae:[`P${M0}>0`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:5}]});
   sM.views=[{showGridLines:false,state:"frozen",xSplit:2,ySplit:HM}];
   sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:25}};
+  // ---------- DEVOLVER POR ALMACÉN (tabla simple para filtrar por almacén) ----------
+  { const ar=a=>DB.directorio?.almacenes?.[a]?.centro_desc||"";
+    devRows.sort((x,y)=>String(anNombre(x.alm)).localeCompare(String(anNombre(y.alm)),"es")||String(x.cat).localeCompare(String(y.cat)));
+    sV.mergeCells("A1:G1"); sV.getCell("A1").value="Materiales a devolver a "+D+" · por almacén"; sV.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sV.getRow(1).height=28;
+    sV.mergeCells("A2:G2"); sV.getCell("A2").value="Para sacar la lista de un almacén: usa la flecha del encabezado «Nombre del almacén» (o «Almacén») y elige solo ese almacén. Abajo se suman las piezas y renglones de lo que quede filtrado. La cantidad viene de la hoja «Detalle por almacén».";
+    sV.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sV.getCell("A2").alignment={wrapText:true,vertical:"top"}; sV.getRow(2).height=30;
+    const H=5, V0=6, VN=V0+Math.max(devRows.length,1)-1;
+    sV.getCell("A3").value="Renglones visibles"; sV.getCell("C3").value="Piezas a devolver (visibles)";
+    ["A3","C3"].forEach(a=>{ sV.getCell(a).font={name:F,size:10,bold:true}; });
+    sV.getCell("B3").value=fx(`SUBTOTAL(103,D${V0}:D${VN})`,devRows.length); sV.getCell("D3").value=fx(`SUBTOTAL(109,G${V0}:G${VN})`,devRows.reduce((a,b)=>a+b.dev,0));
+    ["B3","D3"].forEach(a=>{ sV.getCell(a).font={name:F,size:11,bold:true,color:{argb:"FF15803D"}}; sV.getCell(a).numFmt="#,##0"; sV.getCell(a).alignment={horizontal:"left"}; });
+    hdr(sV,H,["Almacén","Nombre del almacén","Área","Catálogo","Descripción","UM","Cantidad a devolver a "+D],[],[10,28,18,11,48,7,16]);
+    sV.getRow(H).height=32;
+    devRows.forEach((d,i)=>{ const row=V0+i;
+      [d.alm,anNombre(d.alm),ar(d.alm),String(d.cat),d.desc,d.um].forEach((v,k)=>{ sV.getCell(row,k+1).value=v; });
+      sV.getCell(row,7).value=fx(`${DQ}M${d.row}`,d.dev);
+      for(let k=1;k<=7;k++){ const c=sV.getCell(row,k); c.font={name:F,size:10,bold:k===7}; c.border=bord; }
+      sV.getCell(row,1).alignment={horizontal:"center"}; sV.getCell(row,6).alignment={horizontal:"center"}; sV.getCell(row,7).numFmt="#,##0";
+      if(i%2) for(let k=1;k<=7;k++) sV.getCell(row,k).fill=fill("F8FAFC"); });
+    if(!devRows.length){ sV.mergeCells(`A${V0}:G${V0}`); sV.getCell(`A${V0}`).value="No hay materiales por devolver con los datos actuales."; }
+    sV.views=[{showGridLines:false,state:"frozen",ySplit:H}];
+    sV.autoFilter={from:{row:H,column:1},to:{row:VN,column:7}};
+    sV.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:`${H}:${H}`}; }
   // ---------- ENVÍOS ENTRE ALMACENES (misma área; D041 tiene prioridad) ----------
   { const sE=wb.addWorksheet("Envíos entre almacenes",{properties:{tabColor:{argb:"FF7C3AED"}},views:[{showGridLines:false,state:"frozen",ySplit:4}]});
     sE.mergeCells("A1:I1"); sE.getCell("A1").value="Envíos directos entre almacenes de la misma área"; sE.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sE.getRow(1).height=28;
@@ -2145,6 +2171,7 @@ function anRegConstruirXLSX(EJ,opts){
   sR.getColumn(1).width=52;
   const lin=[
    ["CÓMO USARLO",""],
+   ["Lista para los jefes","Hoja «Devolver por almacén»: tabla simple de lo que cada almacén debe regresar a "+D+". Filtra por almacén con la flecha del encabezado y copia o imprime lo que quede."],
    ["1. Parámetros","En «Regreso a D041», celdas amarillas C3 y C4: stock objetivo y umbral base de excedente. Cambian la necesidad sugerida y el excedente de todos los renglones."],
    ["2. Necesidad de cada material","NECESIDAD USADA = «Necesidad manual» si la escribes; si no, la «Cantidad de la lista» (la que trae el archivo de origen); si no, la «Necesidad sugerida»."],
    ["3. Quién devuelve","En «Detalle por almacén» cada renglón es un almacén con existencia. El reparto automático toma de mayor a menor excedente hasta cubrir la necesidad, sin pasar del excedente de cada almacén."],
