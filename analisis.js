@@ -1498,6 +1498,12 @@ function anRegConstruirXLSX(EJ,opts){
   sD.mergeCells("A2:P2"); sD.getCell("A2").value="Amarillo = se puede editar. Escribe en «Cantidad fijada a mano» lo que devolverá un almacén (por ejemplo, para cerrar empaques): esa cantidad manda y el resto de la necesidad se reparte solo en el orden de esta tabla (mayor excedente primero). No ordenes esta hoja: el reparto depende del orden de los renglones.";
   sD.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sD.getCell("A2").alignment={wrapText:true,vertical:"top"}; sD.getRow(2).height=42;
   hdr(sD,HD,["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia hoy","CPM del almacén","Meses de stock hoy","Excedente","Cantidad fijada a mano","Fijado válido (≤ existencia)","Resto por cubrir","Devuelve automático","DEVUELVE","Existencia después","Meses de stock después","Aviso"],[9],[10,34,9,22,12,11,11,11,13,12,11,12,12,12,12,36]);
+  const NOTAS_D={1:"Clave del material.",2:"Descripción del material.",3:"Clave del almacén que podría devolver.",4:"Nombre del almacén.",5:"Existencia actual de ese almacén.",
+    6:"Consumo promedio mensual de ese almacén.",7:"Meses que le dura hoy la existencia (existencia ÷ CPM). S/C = sin consumo.",8:"Lo que tiene por encima de 3.5 meses de consumo: lo máximo que puede devolver. Sin consumo = toda su existencia.",
+    9:"Para que TÚ escribas cuánto devuelve (por ejemplo para cerrar empaques). Déjala vacía para que se calcule sola.",10:"Lo fijado a mano, sin pasar de la existencia del almacén.",
+    11:"Lo que todavía falta por cubrir de la necesidad después de lo fijado y de lo que devuelven los renglones de arriba.",12:"Lo que se asigna solo, de mayor a menor excedente, hasta cubrir lo que falta.",
+    13:"Cantidad final que devuelve este almacén (lo fijado a mano o, si no hay, la automática).",14:"Existencia del almacén después de devolver.",15:"Meses de stock que le quedan después de devolver.",16:"Alerta: «Queda por debajo de 3.5 meses» si devolver lo deja con poco stock, o «Devuelve más que su excedente» si se fijó más de lo que le sobra."};
+  for(const k in NOTAS_D){ try{ sD.getCell(HD,+k).note={texts:[{text:NOTAS_D[k],font:{name:"Calibri",size:10}}]}; }catch(e){} }
   let rd=D0; const rango=[], piezas={};
   sD.getCell(HD,17).value="Texto para «De dónde»"; sD.getCell(HD,17).font={name:F,size:8,color:{argb:"FF94A3B8"}}; sD.getColumn(17).hidden=true;   // por catálogo: [primera,última] fila en Detalle
   const bgGris=c=>{ c.fill=fill(GRIS); };
@@ -1555,6 +1561,19 @@ function anRegConstruirXLSX(EJ,opts){
   sM.getCell("C4").dataValidation={type:"decimal",operator:"between",formula1:0.5,formula2:24,allowBlank:false,showErrorMessage:true,errorTitle:"Umbral",error:"Entre 0.5 y 24 meses."};
   const enc=["Catálogo","Descripción","UM","Nombre genérico","CPM D041","CPM otros almacenes","CPM Pacífico Golfo","Exist. "+D,"Exist. otros almacenes","Cantidad de la lista","Necesidad sugerida","Necesidad manual","NECESIDAD USADA","Excedente disponible","SE RECUPERA","Falta","Sobra","Exist. "+D+" después","Estado","De dónde (almacén cantidad (meses de stock hoy→después))","Meses de inventario de Pacífico Golfo","Meses de inventario en "+D,"Déficit en almacenes (pzas)","Acción sugerida","Situación en Pacífico Golfo"];
   hdr(sM,HM,enc,[10,12,23],[10,36,6,22,10,11,10,10,11,11,11,11,12,12,12,9,9,12,19,70,12,12,13,52,44]);
+  const NOTAS_M={
+    1:"Clave del material (catálogo).",2:"Descripción del material en la base maestra.",3:"Unidad de medida.",4:"Nombre genérico: agrupa catálogos sustitutos entre sí.",
+    5:"Consumo promedio mensual de "+D+" (consumo de los meses cargados ÷ meses).",6:"Consumo promedio mensual de los demás almacenes de Pacífico Golfo, sumados.",
+    7:"Consumo mensual de todo Pacífico Golfo = CPM "+D+" + CPM otros. Es la demanda del área.",8:"Existencia actual en "+D+".",9:"Existencia sumada de los otros almacenes de Pacífico Golfo.",
+    10:"Cantidad que trae el archivo cargado. Dato de origen; vacía si el archivo no la trae.",11:"Lo que el sistema calcula que necesita "+D+": stock objetivo × CPM Pacífico Golfo − existencia "+D+". No baja de 0.",
+    12:"Para que TÚ escribas una cantidad. Si la llenas, manda sobre la de la lista y la sugerida.",13:"La cantidad con la que se hacen los cálculos: la manual si hay; si no, la de la lista; si no, la sugerida.",
+    14:"Suma de lo que los almacenes tienen por encima del umbral de excedente (3.5 meses). Es lo máximo que podrían devolver.",15:"Lo que realmente se pide devolver a los almacenes (suma de la hoja «Detalle por almacén»). Nunca pasa del excedente.",
+    16:"Lo que no se logra cubrir: necesidad usada − se recupera. 0 = el excedente alcanza.",17:"Lo que se devuelve de más que la necesidad (por ejemplo al cerrar empaques). 0 = no hay sobrante.",
+    18:"Existencia de "+D+" si se hace la devolución: existencia hoy + se recupera.",19:"Resumen del resultado: Se puede completar, Solo parcial, Sin excedente o ya cubre.",
+    20:"De qué almacenes se recupera, cuánto, y los meses de stock que tenían hoy → los que quedan después.",21:"Meses que dura la existencia de todo Pacífico Golfo con su consumo (existencia total ÷ CPM Pacífico Golfo).",
+    22:"Meses que dura la existencia de "+D+" contra la demanda de TODO Pacífico Golfo (existencia "+D+" ÷ CPM Pacífico Golfo).",23:"Lo que les falta a los almacenes que están por debajo de su stock objetivo. Dato calculado al exportar; se puede corregir a mano.",
+    24:"Qué hacer: enviar directo a los almacenes con déficit, centralizar en "+D+", o revisar compra si no hay excedente.",25:"Diagnóstico del material en el área: estancado, faltante, redistribuir, enviar directo, exceso o equilibrado."};
+  for(const k in NOTAS_M){ try{ sM.getCell(HM,+k).note={texts:[{text:NOTAS_M[k],font:{name:"Calibri",size:10}}],margins:{insetmode:"custom",inset:[0.1,0.1,0.1,0.1]}}; }catch(e){} }
   datos.forEach((r,i)=>{
     const row=M0+i, rg=rango[i];
     sM.getCell(row,1).value=String(r.cat);
