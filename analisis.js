@@ -336,7 +336,8 @@ function modAnalisis(){
           <button type="button" data-v="ng" class="${anCritVista==="ng"?"on":""}" title="Un renglón por nombre genérico; se abre para ver sus catálogos">Agrupar por nombre genérico</button>
         </div>
         <label class="an-f"><span>Crítico si hay menos de (meses)</span><input type="number" id="an-crit-umb" value="${anCritUmb}" min="0.1" max="12" step="0.5"></label>
-        <button class="btn" id="an-btn-exp-crit" style="margin-left:auto" title="Excel con fórmulas, notas en los títulos y una hoja de resumen">${AN_ICON.dl} Exportar Excel</button>
+        <button class="btn" id="an-btn-copia-crit" style="margin-left:auto" title="Copia la tabla tal como está filtrada (todas las filas, no solo las visibles) para pegarla en Excel, correo o calendario">Copiar como tabla</button>
+        <button class="btn" id="an-btn-exp-crit" title="Excel con fórmulas, notas en los títulos y una hoja de resumen">${AN_ICON.dl} Exportar Excel</button>
       </div>
       <div class="controls">
         <input type="search" id="an-crit-buscar" placeholder="Buscar catálogo, descripción o nombre genérico…">
@@ -383,8 +384,12 @@ function modAnalisis(){
     </div>
     <!-- Panel REGRESO A D041 -->
     <div id="an-panel-regreso" ${anTab_!=="regreso"?"hidden":""}>
+      <div class="panel" id="an-reg-ws" style="margin-bottom:10px">
+        <div class="panel-head" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">Área de trabajo · lista de materiales</h2><span class="pill" id="an-reg-ws-n"></span>
+          <span style="margin-left:auto;display:flex;gap:6px"><button class="btn" id="an-reg-ws-big" title="Hacer más grande el cuadro donde se pega la lista">Ampliar</button><button class="btn" id="an-reg-ws-tog" title="Ocultar o mostrar esta área para ver mejor los resultados">Ocultar</button></span></div>
+        <div id="an-reg-ws-body" style="padding:8px 10px">
       <div class="controls" style="align-items:flex-start;flex-wrap:wrap">
-        <textarea id="an-reg-txt" rows="4" style="flex:1;min-width:260px;font-family:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px" placeholder="Pega aquí los catálogos (uno por renglón). Si al lado traen la cantidad, también se toma: 1000310  500"></textarea>
+        <textarea id="an-reg-txt" rows="4" style="flex:1;min-width:260px;resize:vertical;font-family:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px" placeholder="Pega aquí los catálogos (uno por renglón). Si al lado traen la cantidad, también se toma: 1000310  500"></textarea>
         <div style="display:grid;gap:6px">
           <button class="btn" id="an-reg-analizar">Analizar lista pegada</button>
           <label class="btn" style="cursor:pointer;text-align:center">Subir Excel o CSV<input type="file" id="an-reg-file" accept=".xlsx,.xls,.csv" style="display:none"></label>
@@ -400,6 +405,8 @@ function modAnalisis(){
         <button class="btn" id="an-reg-panorama" title="Analiza TODOS los catálogos con consumo o existencia en Pacífico Golfo y dice qué hacer con cada uno">Panorama general (todos los catálogos)</button>
         <small style="color:var(--muted);flex-basis:100%">Busca los catálogos con consumo donde todo Pacífico Golfo tiene meses de inventario suficientes pero D041 casi no tiene. Es la lista que se arma a mano con las columnas «mdinv Golfo Pacífico» y «mdinv Dist Pue».</small>
       </div>
+        </div>
+      </div>
       <div class="controls">
         <input type="search" id="an-reg-buscar" placeholder="Filtrar por catálogo, descripción o nombre genérico…">
         <select id="an-reg-est" title="Qué materiales mostrar">
@@ -410,6 +417,8 @@ function modAnalisis(){
           <option value="">Toda situación</option><option value="redis">Redistribuir</option><option value="directo">Enviar directo entre almacenes</option>
           <option value="exceso">Exceso sin demanda</option><option value="estanc">Estancado (sin consumo)</option><option value="falt">Faltante: reponer</option><option value="equi">Equilibrado</option>
         </select>
+        <select id="an-reg-copia-alm" title="Almacén cuya tabla de devoluciones quieres copiar"><option value="">Todos los almacenes</option></select>
+        <button class="btn" id="an-btn-copia" title="Copia la tabla de materiales a devolver (del almacén elegido) para pegarla en Excel, correo o calendario">Copiar como tabla</button>
         <button class="btn" id="an-btn-exp-xl" style="margin-left:auto" title="Excel con fórmulas vivas: al cambiar datos, cantidades o parámetros todo se recalcula">${AN_ICON.dl} Excel con fórmulas</button>
         <button class="btn" id="an-btn-exp-reg" title="Excel con los valores tal como se ven en pantalla">${AN_ICON.dl} Exportar valores</button>
       </div>
@@ -493,6 +502,7 @@ function modAnalisis(){
       if(g){ $("#an-crit-niv").value="todo"; anCritAbierto.add(g.key); }   // al elegir uno de la lista se ve completo: todos sus catálogos, críticos o no
       redib(); });
     $("#an-btn-exp-crit")?.addEventListener("click",anCritExportarExcel);
+    $("#an-btn-copia-crit")?.addEventListener("click",anCritCopiarTabla);
   }
   // ---- Buscador catálogo ----
   const catInp=$("#an-cat-input"), catSugs=$("#an-cat-sugs"), catDesc=$("#an-cat-desc");
@@ -557,6 +567,14 @@ function modAnalisis(){
     $("#an-reg-buscar").oninput=()=>{ anRegLim=150; anRegPintar(false); }; $("#an-reg-est").onchange=()=>{ anRegLim=150; anRegPintar(false); }; $("#an-reg-sit").onchange=()=>{ anRegLim=150; anRegPintar(false); };
     document.getElementById("an-btn-exp-reg").onclick=anExportarReg;
     document.getElementById("an-btn-exp-xl").onclick=anRegExportarExcel;
+    { const body=$("#an-reg-ws-body"), tog=$("#an-reg-ws-tog"), big=$("#an-reg-ws-big"), ta=$("#an-reg-txt");
+      let st={}; try{ st=JSON.parse(localStorage.getItem("an_reg_ws")||"{}"); }catch(e){}
+      const aplicar=()=>{ body.hidden=!!st.oculto; tog.textContent=st.oculto?"Mostrar":"Ocultar"; big.style.display=st.oculto?"none":""; ta.rows=st.grande?18:4; big.textContent=st.grande?"Reducir":"Ampliar"; ta.style.height=""; try{ localStorage.setItem("an_reg_ws",JSON.stringify(st)); }catch(e){} };
+      tog.onclick=()=>{ st.oculto=!st.oculto; aplicar(); }; big.onclick=()=>{ st.grande=!st.grande; aplicar(); }; aplicar(); }
+    { const sel=document.getElementById("an-reg-copia-alm"), llenar=()=>{ const v=sel.value, f=anRegDevFilas(""), m=new Map(); f.forEach(r=>m.set(r.alm,r.nombre));
+        sel.innerHTML='<option value="">Todos los almacenes</option>'+[...m].sort((a,b)=>a[1].localeCompare(b[1],"es")).map(([a,n])=>`<option value="${a}">${anEsc(n)} (${a})</option>`).join(""); sel.value=m.has(v)?v:""; };
+      sel.onmousedown=llenar; sel.onfocus=llenar; llenar();
+      document.getElementById("an-btn-copia").onclick=()=>anRegCopiarTabla(sel.value); }
   }
   // ---- Buscador almacén ----
   if(tieneConsumos){
@@ -1407,6 +1425,32 @@ function anCritPlanBar(){
   document.getElementById("an-plan-exp").onclick=anCritExportarPlan;
   document.getElementById("an-plan-borrar").onclick=()=>{ if(confirm("¿Borrar todo el plan de traslado? No se puede deshacer.")){ anCritSel={}; anCritSelGuardar(); anCritPintar(false); } };
 }
+function anCritCopiarTabla(){
+  const D=DIST(), g=anCritVista==="ng", filas=g?anCritFiltradasG():anCritFiltradas();
+  if(!filas.length){ alert("No hay filas con los filtros actuales."); return; }
+  const nv=r=>AN_CRIT_NIV[r.niv][1], m=x=>x==null?"S/C":Math.round(x*10)/10, q=x=>Math.round(x), c2=x=>Math.round(x*100)/100;
+  const H=g?["Nivel","Nombre genérico","Catálogos","Qué hacer"]:["Nivel","Catálogo","Descripción","Qué hacer"];
+  H.push("CPM Pacífico Golfo","Exist. Pacífico Golfo","Meses inv. Pacífico Golfo","Exist. "+D,"Meses inv. "+D,"Cantidad sugerida","Se puede recuperar","Falta reponer");
+  const rows=filas.map(r=>{
+    const ini=g?[nv(r),r.solo?r.desc:r.ng,r.solo?String(r.cat):r.mi.map(x=>x.cat).join(", "),r.accion||""]:[nv(r),String(r.cat),r.desc,r.accion||""];
+    return ini.concat([c2(r.cpm),q(r.exD+r.exO),m(r.mG),q(r.exD),m(r.mD),r.critico?q(r.sug):"",r.critico&&r.traer>0?q(r.traer):"",r.critico&&(g||!r.cubierto)&&r.falta>0?q(r.falta):""]);
+  });
+  anCopiarTablaGen(H,rows,document.getElementById("an-btn-copia-crit"),"Copiar como tabla",[4,5,6,7,8,9,10,11]);
+}
+// Copia una tabla al portapapeles como tabla (HTML) y como texto separado por tabuladores (para pegar en Excel, correo o Word).
+async function anCopiarTablaGen(H,rows,btn,t0,numCols){
+  const lim=v=>String(v).replace(/[\t\r\n]+/g," ");
+  const tsv=[H,...rows].map(r=>r.map(lim).join("\t")).join("\r\n");
+  const th='style="border:1px solid #999;padding:3px 6px;background:#1e293b;color:#fff;font-weight:bold"', td='style="border:1px solid #999;padding:3px 6px"';
+  const html='<table style="border-collapse:collapse;font-family:Calibri,Arial;font-size:11pt"><thead><tr>'+H.map(h=>`<th ${th}>${anEsc(h)}</th>`).join("")+'</tr></thead><tbody>'+
+    rows.map(r=>"<tr>"+r.map((v,i)=>`<td ${td}${numCols.includes(i)?' align="right"':""}>${anEsc(v)}</td>`).join("")+"</tr>").join("")+'</tbody></table>';
+  let ok=false;
+  try{ if(navigator.clipboard&&window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([tsv],{type:"text/plain"})})]); ok=true; } }catch(e){}
+  if(!ok){ try{ const d=document.createElement("div"); d.contentEditable="true"; d.style.cssText="position:fixed;left:-9999px;top:0;white-space:pre"; d.innerHTML=html; document.body.appendChild(d);
+      const rg=document.createRange(); rg.selectNodeContents(d); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(rg); ok=document.execCommand("copy"); sl.removeAllRanges(); d.remove(); }catch(e){} }
+  if(!ok){ try{ await navigator.clipboard.writeText(tsv); ok=true; }catch(e){} }
+  if(btn){ btn.textContent= ok? "¡Copiado! "+rows.length+" renglones" : "No se pudo copiar"; setTimeout(()=>{ btn.textContent=t0; },2200); }
+}
 function anCritExportarPlan(){
   const f=anCritPlanFilas(); if(!f.length){ alert("El plan está vacío."); return; }
   const D=DIST();
@@ -1838,6 +1882,30 @@ function anRegEnvios(orig,def){
   }
   return out;
 }
+// Tabla simple de lo que cada almacén devuelve a D041 (mismos datos y orden que la hoja «Devolver por almacén»).
+function anRegDevFilas(alm){
+  const out=[]; anRegCalc();
+  (anRegDatos||[]).forEach(r=>{ if(!r.existe) return; (r.orig||[]).forEach(o=>{ if(!(o.toma>0)) return; if(alm&&o.alm!==alm) return;
+    out.push({alm:o.alm,nombre:anNombre(o.alm),area:DB.directorio?.almacenes?.[o.alm]?.centro_desc||"",cat:String(r.cat),desc:r.desc||"",um:r.um||"",cant:o.toma}); }); });
+  out.sort((x,y)=>String(x.nombre).localeCompare(String(y.nombre),"es")||x.cat.localeCompare(y.cat)); return out;
+}
+async function anRegCopiarTabla(alm){
+  const btn=document.getElementById("an-btn-copia"), t0="Copiar como tabla";
+  const f=anRegDevFilas(alm), D=DIST();
+  if(!f.length){ alert(anRegLista.length?"No hay materiales por devolver con los datos actuales.":"Primero carga la lista de materiales."); return; }
+  const H=["Almacén","Nombre del almacén","Área","Catálogo","Descripción","UM","Cantidad a devolver a "+D];
+  const lim=v=>String(v).replace(/[\t\r\n]+/g," ");
+  const tsv=[H,...f.map(r=>[r.alm,r.nombre,r.area,r.cat,r.desc,r.um,r.cant])].map(r=>r.map(lim).join("\t")).join("\r\n");
+  const th='style="border:1px solid #999;padding:3px 6px;background:#1e293b;color:#fff;font-weight:bold"', td='style="border:1px solid #999;padding:3px 6px"';
+  const html='<table style="border-collapse:collapse;font-family:Calibri,Arial;font-size:11pt"><thead><tr>'+H.map(h=>`<th ${th}>${anEsc(h)}</th>`).join("")+'</tr></thead><tbody>'+
+    f.map(r=>`<tr><td ${td}>${anEsc(r.alm)}</td><td ${td}>${anEsc(r.nombre)}</td><td ${td}>${anEsc(r.area)}</td><td ${td} x:str>${anEsc(r.cat)}</td><td ${td}>${anEsc(r.desc)}</td><td ${td}>${anEsc(r.um)}</td><td ${td} align="right">${r.cant}</td></tr>`).join("")+'</tbody></table>';
+  let ok=false;
+  try{ if(navigator.clipboard&&window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([tsv],{type:"text/plain"})})]); ok=true; } }catch(e){}
+  if(!ok){ try{ const d=document.createElement("div"); d.contentEditable="true"; d.style.cssText="position:fixed;left:-9999px;top:0;white-space:pre"; d.innerHTML=html; document.body.appendChild(d);
+      const rg=document.createRange(); rg.selectNodeContents(d); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(rg); ok=document.execCommand("copy"); sl.removeAllRanges(); d.remove(); }catch(e){} }
+  if(!ok){ try{ await navigator.clipboard.writeText(tsv); ok=true; }catch(e){} }
+  if(btn){ btn.textContent= ok? "¡Copiado! "+f.length+" renglones" : "No se pudo copiar"; setTimeout(()=>{ btn.textContent=t0; },2200); }
+}
 function anRegAccion(recup,dirTot,envios,D){
   const lista=()=>{ const a=[]; envios.slice(0,3).forEach(e=>a.push(e.de+"→"+e.a+" "+e.cant.toLocaleString("es-MX"))); return a.join(", ")+(envios.length>3?"…":""); };
   if(recup<=0&&dirTot<=0) return "Sin excedente: revisar compra o reposición";
@@ -1902,6 +1970,7 @@ function anRegCeldaOrigenes(r,F){
 let anRegLim=150;
 function anRegPintar(recalc){
   const wrap=document.getElementById("an-tabla-reg"), rs=document.getElementById("an-reg-resumen"); if(!wrap) return;
+  { const pn=document.getElementById("an-reg-ws-n"); if(pn) pn.textContent=anRegLista.length? anRegLista.length.toLocaleString("es-MX")+" materiales en la lista":"Sin lista"; }
   if(!anRegLista.length){ if(rs) rs.innerHTML=""; wrap.innerHTML=`<div class="empty" style="padding:24px">Pega o sube la lista de materiales para ver de qué almacenes se pueden recuperar.</div>`; document.getElementById("an-reg-count").textContent=""; return; }
   if(recalc!==false) anRegCalc();
   const N=anVentana(), obj=anMStk(), U=Math.max(anUmb(),obj);
