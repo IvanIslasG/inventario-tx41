@@ -419,7 +419,7 @@ function modAnalisis(){
       <details class="an-how"><summary>¿Cómo se calcula este reporte?</summary><ul>
         <li><b>CPM Pacífico Golfo</b> = consumo mensual de los almacenes de Pacífico Golfo (incluido D041) en los últimos N meses. <span id="an-golfo-info"></span></li>
         <li><b>Detección automática</b>: se listan los catálogos con consumo en los que (existencia de todo Pacífico Golfo ÷ CPM Pacífico Golfo) ≥ el primer valor y (existencia de D041 ÷ CPM Pacífico Golfo) &lt; el segundo. Con los valores por omisión (3 y 2) coincide con la tabla que se arma a mano a partir de «mdinv Golfo Pacífico» y «mdinv Dist Pue».</li>
-        <li><b>Acción sugerida</b>: los almacenes que necesitan el material son los que tienen menos que stock obj. × su CPM. Se sugiere enviarles directo lo que se recupera (hasta su necesidad) y centralizar en D041 el resto; si nadie lo necesita, centralizar todo en D041.</li>
+        <li><b>Acción sugerida</b>: los almacenes que necesitan el material son los que tienen menos que stock obj. × su CPM. D041 tiene prioridad: primero se recupera lo que D041 necesita. Solo lo que sobra del excedente se sugiere enviar directo, y únicamente a almacenes de la misma área (Oaxaca va dividido como está en el directorio).</li>
         <li><b>Necesidad</b> = la cantidad de la lista, si la trae; si no, stock obj. × CPM Pacífico Golfo − existencia de D041. Se puede escribir otra cantidad en cada renglón.</li>
         <li><b>Excedente</b> de un almacén = existencia − (umbral de excedente × su CPM). Si no tiene consumo, toda su existencia se considera recuperable. El umbral es el mismo de la OR (hoy ${anUmb()} meses) y nunca es menor al stock obj.</li>
         <li>La necesidad se reparte de mayor a menor excedente y, en el reparto automático, de ningún almacén se toma más que su excedente.</li>
@@ -1781,7 +1781,7 @@ function anRegSituacion(r,obj){
   if(!(r.cpmRed>0)) return ["estanc","Estancado: sin consumo en Pacífico Golfo"];
   if(r.mRed<obj) return ["falt","Faltante en Pacífico Golfo: reponer"];
   if(r.mD<obj && r.excTot>0) return ["redis","Redistribuir: D041 bajo y hay excedente en almacenes"];
-  if(r.defTot>0 && r.excTot>0) return ["directo","Enviar directo entre almacenes"];
+  if(r.dirTot>0) return ["directo","Enviar directo entre almacenes de la misma área"];
   if(r.excTot>0) return ["exceso","Exceso en almacenes sin demanda"];
   return ["equi","Equilibrado"];
 }
@@ -1818,16 +1818,32 @@ function anRegCalcItem(it,ctx){
     const est= necesidad<=0&&recup<=0?"nec0" : recup>=necesidad?"ok" : recup>0?"parcial" : "sin";
     def.sort((x,y)=>y.falta-x.falta); const defTot=def.reduce((s,d)=>s+d.falta,0);
     const mRed=cpmRed>0?(exD+exRed)/cpmRed:null, mD=cpmRed>0?exD/cpmRed:null;
-    const accion=anRegAccion(recup,defTot,def);
-    const _r={cpmRed,mRed,mD,excTot,defTot}, sit=anRegSituacion(_r,obj);
-    return {sit:sit[0],sitTxt:sit[1],cat,existe:true,desc:m.desc||"",um:m.um||"",ng,exD,cpmD,cpmRed,exRed,mRed,mD,def,defTot,accion,sug,qtyLista:it.qty,necesidad,excTot,toma,recup,sobra,resto:Math.max(0,necesidad-recup),orig,est,esManual:manual!=null,umb};
+    // D041 tiene prioridad: lo que sobra después de cubrir su necesidad solo puede enviarse directo a almacenes de la MISMA área.
+    const envios=anRegEnvios(orig,def);
+    const dirTot=envios.reduce((s,e)=>s+e.cant,0);
+    const accion=anRegAccion(recup,dirTot,envios,D);
+    const _r={cpmRed,mRed,mD,excTot,defTot,dirTot}, sit=anRegSituacion(_r,obj);
+    return {envios,dirTot,sit:sit[0],sitTxt:sit[1],cat,existe:true,desc:m.desc||"",um:m.um||"",ng,exD,cpmD,cpmRed,exRed,mRed,mD,def,defTot,accion,sug,qtyLista:it.qty,necesidad,excTot,toma,recup,sobra,resto:Math.max(0,necesidad-recup),orig,est,esManual:manual!=null,umb};
   }}
 }
-function anRegAccion(recup,defTot,def){
-  if(recup<=0) return "Sin excedente: revisar compra o reposición";
-  if(defTot<=0) return "Centralizar en D041";
-  const dir=Math.min(recup,defTot), cent=recup-dir, who=def.slice(0,3).map(d=>d.alm).join(", ")+(def.length>3?"…":"");
-  return `Enviar directo ${dir.toLocaleString("es-MX")} a ${who}`+(cent>0?` y centralizar ${cent.toLocaleString("es-MX")} en D041`:"");
+function anRegArea(a){ const d=DB.directorio?.almacenes?.[a]||{}; return String(d.centro_desc||d.centro||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase(); }
+// Reparte lo que le queda de excedente a cada almacén (después de lo que va a D041) entre los almacenes con déficit de SU MISMA área.
+function anRegEnvios(orig,def){
+  const rest={}; orig.forEach(o=>{ const r=Math.floor(o.exceso-(o.toma||0)+1e-9); if(r>0) rest[o.alm]=r; });
+  const out=[];
+  for(const d of def){
+    let falta=d.falta; const ad=anRegArea(d.alm);
+    const fuentes=Object.keys(rest).filter(a=>a!==d.alm&&rest[a]>0&&anRegArea(a)===ad).sort((x,y)=>rest[y]-rest[x]);
+    for(const a of fuentes){ if(falta<=0) break; const c=Math.min(rest[a],falta); if(c<=0) continue; out.push({de:a,a:d.alm,cant:c}); rest[a]-=c; falta-=c; }
+  }
+  return out;
+}
+function anRegAccion(recup,dirTot,envios,D){
+  const lista=()=>{ const a=[]; envios.slice(0,3).forEach(e=>a.push(e.de+"→"+e.a+" "+e.cant.toLocaleString("es-MX"))); return a.join(", ")+(envios.length>3?"…":""); };
+  if(recup<=0&&dirTot<=0) return "Sin excedente: revisar compra o reposición";
+  if(dirTot<=0) return "Centralizar en "+D;
+  const dir="enviar directo "+dirTot.toLocaleString("es-MX")+" entre almacenes de la misma área ("+lista()+")";
+  return recup>0? "Centralizar "+recup.toLocaleString("es-MX")+" en "+D+" y "+dir : dir.charAt(0).toUpperCase()+dir.slice(1);
 }
 // Detecta solo los materiales a revisar: Pacífico Golfo tiene meses de inventario suficientes pero D041 (el distribuidor) no.
 function anRegDetectar(minRed,maxD,area){
@@ -1920,7 +1936,7 @@ function anRegPintar(recalc){
       <td class="r"><input type="number" min="0" step="1" class="an-reg-q" data-c="${r.cat}" value="${Math.round(r.necesidad)}" title="${r.qtyLista!=null?"Cantidad de la lista":"Sugerida"}: ${F(r.qtyLista!=null?r.qtyLista:r.sug)}" style="width:76px;text-align:right${r.esManual?";background:#fff8d6":""}"></td>
       <td class="r num">${F(r.excTot)}</td><td class="r num"><b>${F(r.recup)}</b></td><td class="r num">${r.resto>0?F(r.resto):"—"}</td>
       <td style="font-size:12px;min-width:330px">${anRegCeldaOrigenes(r,F)}</td>
-      <td><span class="an-badge ${cls}">${lab}</span></td><td style="font-size:12px;min-width:170px">${anEsc(r.sitTxt)}</td><td style="font-size:12px;min-width:190px">${anEsc(r.accion)}${r.defTot>0?`<small class="an-sub">Necesitan ${F(r.defTot)} en ${r.def.length} almacén(es)</small>`:""}</td></tr>`; }).join("")}</tbody></table>${totFilas>anRegLim?`<div style="text-align:center;padding:12px"><button class="btn" id="an-reg-mas">Mostrar ${Math.min(150,totFilas-anRegLim)} más (${anRegLim} de ${totFilas})</button></div>`:""}`;
+      <td><span class="an-badge ${cls}">${lab}</span></td><td style="font-size:12px;min-width:170px">${anEsc(r.sitTxt)}</td><td style="font-size:12px;min-width:190px">${anEsc(r.accion)}${r.defTot>0?`<small class="an-sub">Necesitan ${F(r.defTot)} en ${r.def.length} almacén(es)${r.dirTot>0?" · cubierto de su misma área: "+F(r.dirTot):(r.excTot-r.recup>0?" · sin excedente en su misma área":"")}</small>`:""}</td></tr>`; }).join("")}</tbody></table>${totFilas>anRegLim?`<div style="text-align:center;padding:12px"><button class="btn" id="an-reg-mas">Mostrar ${Math.min(150,totFilas-anRegLim)} más (${anRegLim} de ${totFilas})</button></div>`:""}`;
   document.getElementById("an-reg-mas")?.addEventListener("click",()=>{ anRegLim+=150; anRegPintar(false); });
   wrap.querySelectorAll(".an-reg-t").forEach(inp=>{ inp.onchange=()=>{ const c=inp.dataset.c, a=inp.dataset.a, v=parseFloat(inp.value);
     anRegTomaMan[c]=anRegTomaMan[c]||{};
@@ -1942,11 +1958,14 @@ function anExportarReg(){
     [`${anCpmTxt()} | Stock obj. ${obj} meses | Excedente = existencia por encima de ${U} meses de CPM (sin consumo: toda la existencia). Necesidad = cantidad de la lista, o stock obj. × CPM de Pacífico Golfo − existencia ${D}.`],
     [],enc,
     ...filas.map(r=>[r.cat,r.desc,r.um,r.ng==="SIN SUSTITUTO"?"":r.ng,+r.cpmRed.toFixed(2),r.exD,Math.round(r.exRed),Math.round(r.necesidad),r.excTot,Math.round(r.recup),Math.round(r.resto),Math.round(r.exD+r.recup),anRegTxtToma(r),AN_REG_EST[r.est][1],r.mRed==null?"S/C":+r.mRed.toFixed(1),r.mD==null?"S/C":+r.mD.toFixed(1),r.defTot,r.accion,r.sitTxt])];
+  const a3=[["Catálogo","Descripción","Almacén que envía","Nombre","Área","Almacén que recibe","Nombre","Área","Cantidad"]];
+  filas.forEach(r=>(r.envios||[]).forEach(e=>a3.push([r.cat,r.desc,e.de,anNombre(e.de),DB.directorio?.almacenes?.[e.de]?.centro_desc||"",e.a,anNombre(e.a),DB.directorio?.almacenes?.[e.a]?.centro_desc||"",e.cant])));
   const a2=[["Catálogo","Descripción","Almacén","Nombre del almacén","Existencia hoy","CPM","Meses de stock hoy","Excedente","Devuelve","Existencia después","Meses de stock después","Cantidad fijada a mano"]];
   filas.forEach(r=>r.orig.forEach(o=>a2.push([r.cat,r.desc,o.alm,anNombre(o.alm),o.ex,+o.cpm.toFixed(2),o.mInv==null?"S/C":+o.mInv.toFixed(1),o.exceso,o.toma,o.ex-o.toma,o.mDesp==null?"S/C":+o.mDesp.toFixed(1),o.manual?"Sí":""])));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a1),"Regreso a D041");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a2),"Detalle por almacén");
+  if(a3.length>1) XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a3),"Envíos entre almacenes");
   XLSX.writeFile(wb,`Regreso_a_D041_${fechaTag()}.xlsx`);
 }
 
@@ -2058,7 +2077,7 @@ function anRegConstruirXLSX(EJ,opts){
     18:"Existencia de "+D+" si se hace la devolución: existencia hoy + se recupera.",19:"Resumen del resultado: Se puede completar, Solo parcial, Sin excedente o ya cubre.",
     20:"De qué almacenes se recupera, cuánto, y los meses de stock que tenían hoy → los que quedan después.",21:"Meses que dura la existencia de todo Pacífico Golfo con su consumo (existencia total ÷ CPM Pacífico Golfo).",
     22:"Meses que dura la existencia de "+D+" contra la demanda de TODO Pacífico Golfo (existencia "+D+" ÷ CPM Pacífico Golfo).",23:"Lo que les falta a los almacenes que están por debajo de su stock objetivo. Dato calculado al exportar; se puede corregir a mano.",
-    24:"Qué hacer: enviar directo a los almacenes con déficit, centralizar en "+D+", o revisar compra si no hay excedente.",25:"Diagnóstico del material en el área: estancado, faltante, redistribuir, enviar directo, exceso o equilibrado."};
+    24:"Qué hacer: primero centralizar en "+D+"; lo que sobre se envía directo a almacenes con déficit de su misma área; o revisar compra si no hay excedente. Valor calculado al exportar.",25:"Diagnóstico del material en el área: estancado, faltante, redistribuir, enviar directo, exceso o equilibrado."};
   for(const k in NOTAS_M){ try{ sM.getCell(HM,+k).note={texts:[{text:NOTAS_M[k],font:{name:"Calibri",size:10}}],margins:{insetmode:"custom",inset:[0.1,0.1,0.1,0.1]}}; }catch(e){} }
   datos.forEach((r,i)=>{
     const row=M0+i, rg=rango[i];
@@ -2087,9 +2106,7 @@ function anRegConstruirXLSX(EJ,opts){
     sM.getCell(row,21).value=fx(`IF(G${row}>0,(H${row}+I${row})/G${row},"S/C")`,r.mRed==null?"S/C":r.mRed);
     sM.getCell(row,22).value=fx(`IF(G${row}>0,H${row}/G${row},"S/C")`,r.mD==null?"S/C":r.mD);
     sM.getCell(row,23).value=r.defTot;
-    sM.getCell(row,24).value=fx(`IF(O${row}<=0,"Sin excedente: revisar compra o reposición",IF(W${row}<=0,"Centralizar en ${D}","Enviar directo "&MIN(O${row},W${row})&" a almacenes con déficit"&IF(O${row}>W${row}," y centralizar "&(O${row}-W${row})&" en ${D}","")))`,
-      (()=>{ if(r.recup<=0) return "Sin excedente: revisar compra o reposición"; if(r.defTot<=0) return "Centralizar en "+D; const dir=Math.min(r.recup,r.defTot); return "Enviar directo "+dir+" a almacenes con déficit"+(r.recup>r.defTot?" y centralizar "+(r.recup-r.defTot)+" en "+D:""); })());
-    sM.getCell(row,25).value=fx(`IF(G${row}<=0,"Estancado: sin consumo en Pacífico Golfo",IF(U${row}<MesesStock,"Faltante en Pacífico Golfo: reponer",IF(AND(V${row}<MesesStock,N${row}>0),"Redistribuir: D041 bajo y hay excedente en almacenes",IF(AND(W${row}>0,N${row}>0),"Enviar directo entre almacenes",IF(N${row}>0,"Exceso en almacenes sin demanda","Equilibrado")))))`,r.sitTxt);
+    sM.getCell(row,24).value=r.accion; sM.getCell(row,25).value=r.sitTxt;   // estáticos: dependen del reparto entre áreas
     for(let k=1;k<=25;k++){ const c=sM.getCell(row,k); c.font={name:F,size:10,color:{argb:"FF"+([5,6,8].includes(k)?AZULD:"1E293B")}}; c.border=bord; if(![10,12,23].includes(k)&&k>=7) c.fill=fill(GRIS); }
     sM.getCell(row,23).fill=fill(AMAR); sM.getCell(row,23).numFmt="#,##0"; [21,22].forEach(k=>{ sM.getCell(row,k).numFmt="0.0"; sM.getCell(row,k).alignment={horizontal:"right"}; });
     sM.getCell(row,10).fill=fill(AMAR); sM.getCell(row,12).fill=fill(AMAR);
@@ -2105,6 +2122,16 @@ function anRegConstruirXLSX(EJ,opts){
   sM.addConditionalFormatting({ref:`P${M0}:P${MN}`,rules:[{type:"expression",formulae:[`P${M0}>0`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:5}]});
   sM.views=[{showGridLines:false,state:"frozen",xSplit:2,ySplit:HM}];
   sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:25}};
+  // ---------- ENVÍOS ENTRE ALMACENES (misma área; D041 tiene prioridad) ----------
+  { const sE=wb.addWorksheet("Envíos entre almacenes",{properties:{tabColor:{argb:"FF7C3AED"}},views:[{showGridLines:false,state:"frozen",ySplit:4}]});
+    sE.mergeCells("A1:I1"); sE.getCell("A1").value="Envíos directos entre almacenes de la misma área"; sE.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sE.getRow(1).height=28;
+    sE.mergeCells("A2:I2"); sE.getCell("A2").value="Primero se cubre lo que necesita "+D+". Solo el excedente que sobra se envía directo, y solo a almacenes con déficit de su misma área. Valores calculados al exportar (no se recalculan al editar el Excel).";
+    sE.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sE.getCell("A2").alignment={wrapText:true,vertical:"top"}; sE.getRow(2).height=30;
+    hdr(sE,4,["Catálogo","Descripción","Almacén que envía","Nombre","Área","Almacén que recibe","Nombre","Área","Cantidad"],[],[10,36,10,26,16,10,26,16,11]);
+    let re=5; const ar=a=>DB.directorio?.almacenes?.[a]?.centro_desc||"";
+    datos.forEach(r=>(r.envios||[]).forEach(e=>{ [String(r.cat),r.desc,e.de,anNombre(e.de),ar(e.de),e.a,anNombre(e.a),ar(e.a),e.cant].forEach((v,k)=>{ const c=sE.getCell(re,k+1); c.value=v; c.font={name:F,size:10,bold:k===8}; c.border=bord; if(k===8) c.numFmt="#,##0"; if(k===2||k===5) c.alignment={horizontal:"center"}; }); re++; }));
+    if(re===5){ sE.mergeCells("A5:I5"); sE.getCell("A5").value="No hay envíos directos: lo que sobra no tiene un almacén con déficit en su misma área."; sE.getCell("A5").font={name:F,size:10,italic:true}; }
+    else sE.autoFilter={from:{row:4,column:1},to:{row:re-1,column:9}}; }
   // ---------- RESUMEN ----------
   sR.getColumn(1).width=44; sR.getColumn(2).width=16; sR.getColumn(3).width=100;
   sR.mergeCells("A1:C1"); sR.getCell("A1").value="Resumen y cómo usar este Excel"; sR.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sR.getRow(1).height=28;
@@ -2112,7 +2139,7 @@ function anRegConstruirXLSX(EJ,opts){
   sR.getCell("A3").value="Estado"; sR.getCell("B3").value="Materiales"; ["A3","B3"].forEach(a=>{ const c=sR.getCell(a); c.font={name:F,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill("1E293B"); c.border=bord; });
   est.forEach((e,i)=>{ const row=4+i; sR.getCell(row,1).value=e; sR.getCell(row,2).value=fx(`COUNTIF(${MQ}$S$${M0}:$S$${MN},A${row})`,datos.filter(r=>(!r.existe?"No existe":r.est==="nec0"?D+" ya cubre":r.est==="ok"?"Se puede completar":r.est==="parcial"?"Solo parcial":"Sin excedente")===e).length); [1,2].forEach(k=>{ sR.getCell(row,k).border=bord; sR.getCell(row,k).font={name:F,size:10}; }); });
   sR.getCell("A9").value="Total en la lista"; sR.getCell("B9").value=fx(`SUM(B4:B8)`,datos.length); [1,2].forEach(k=>{ sR.getCell(9,k).font={name:F,size:10,bold:true}; sR.getCell(9,k).border=bord; });
-  const sits=["Redistribuir: D041 bajo y hay excedente en almacenes","Enviar directo entre almacenes","Exceso en almacenes sin demanda","Estancado: sin consumo en Pacífico Golfo","Faltante en Pacífico Golfo: reponer","Equilibrado"];
+  const sits=["Redistribuir: D041 bajo y hay excedente en almacenes","Enviar directo entre almacenes de la misma área","Exceso en almacenes sin demanda","Estancado: sin consumo en Pacífico Golfo","Faltante en Pacífico Golfo: reponer","Equilibrado"];
   sR.getCell("A11").value="Situación en Pacífico Golfo"; sR.getCell("B11").value="Materiales"; ["A11","B11"].forEach(a=>{ const c=sR.getCell(a); c.font={name:F,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill("1E293B"); c.border=bord; });
   sits.forEach((e,i)=>{ const row=12+i; sR.getCell(row,1).value=e; sR.getCell(row,2).value=fx(`COUNTIF(${MQ}$Y$${M0}:$Y$${MN},A${row})`,datos.filter(r=>r.existe&&r.sitTxt===e).length); [1,2].forEach(k=>{ sR.getCell(row,k).border=bord; sR.getCell(row,k).font={name:F,size:10}; }); });
   sR.getColumn(1).width=52;
@@ -2137,7 +2164,7 @@ function anRegConstruirXLSX(EJ,opts){
    ["Meses de inventario en "+D,"= Exist. "+D+" ÷ CPM Pacífico Golfo"],
    ["Déficit en almacenes (pzas)","Dato: suma de lo que les falta a los almacenes que tienen menos que stock objetivo × su CPM (incluye los que hoy no tienen existencia). Se calculó al exportar; se puede corregir a mano."],
    ["Situación en Pacífico Golfo","Estancado = sin consumo en ningún almacén; Faltante = Pacífico Golfo tiene menos meses de inventario que el stock objetivo; Redistribuir = D041 tiene menos que el stock objetivo y hay excedente en otros almacenes; Enviar directo = hay excedente y almacenes que lo necesitan; Exceso = excedente sin demanda; Equilibrado = nada que mover."],
-   ["Acción sugerida","Si no hay excedente: revisar compra. Si hay excedente y hay déficit: enviar directo lo que se recupera hasta cubrir el déficit y centralizar en "+D+" el resto. Si no hay déficit: centralizar todo en "+D+"."]];
+   ["Acción sugerida","D041 va primero: se centraliza en "+D+" lo que necesita. Si aún sobra excedente, se envía directo solo a almacenes con déficit de la MISMA área (detalle en la hoja «Envíos entre almacenes»). Si no hay excedente: revisar compra. Esta columna es un valor calculado al exportar."]];
   lin.forEach((l,i)=>{ const row=20+i; sR.getCell(row,1).value=l[0]; sR.getCell(row,3).value=l[1]; sR.getCell(row,1).font={name:F,size:10,bold:true,color:{argb:"FF"+(l[1]===""&&l[0]?AZUL:"1E293B")}}; sR.getCell(row,3).font={name:F,size:10}; sR.getCell(row,3).alignment={wrapText:true,vertical:"top"}; sR.getCell(row,1).alignment={vertical:"top"}; });
   return {wb,info:{filas:datos.length,detalle:rd-D0}};
 }
