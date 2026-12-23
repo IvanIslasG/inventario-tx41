@@ -340,3 +340,7 @@ function txGolfoSet(){
 }
 window.txGolfoSet=txGolfoSet;
 window.txEsGolfo=a=>txGolfoSet().has(a);
+// Almacenes distribuidores (fuera de Pacífico Golfo). No entran a los cálculos de excedente: se muestran como posible apoyo en Críticos.
+const TX_DISTRIBUIDORES=["D007","D008","D011","D013","D021","D022","D032","D043"];   // La Perla, Viveros, Monterrey, Chihuahua, Guadalajara, Hermosillo, Celaya, Villahermosa
+window.TX_DISTRIBUIDORES=TX_DISTRIBUIDORES;
+window.txEsDistrib=a=>TX_DISTRIBUIDORES.includes(a);

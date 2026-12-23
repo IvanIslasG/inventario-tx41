@@ -157,6 +157,7 @@ const AN_CSS = `
 .an .anm-body tr.sel td{background:#f2f7ff}
 .an .anm-body input.anm-q{width:88px;text-align:right;height:30px;border:1px solid var(--an-line);border-radius:7px;padding:0 8px;font:inherit;font-weight:700}
 .an .anm-body input.anm-q:focus,.an .anm-top input:focus{outline:2px solid #9dc0ee;border-color:#0a4ea3}
+.an .anm-sep td{background:#eef6ee;color:#166534;font-weight:700;font-size:12px;padding:6px 10px}.an .anm-sep td span{font-weight:400;color:#475569;margin-left:10px}
 .an .anm-warn{display:block;font-size:11px;color:#8a5a00;font-weight:600;margin-top:2px}
 .an .anm-f{padding:12px 20px;border-top:1px solid var(--an-line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .an .anm-chip{padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:700;background:#eef1f5}
@@ -614,12 +615,16 @@ let _anAlcC=null,_anAlcK="";
 function anGolfoSet(){
   if(anAlcance==="todos"){
     const k="t|"+almList().length; if(_anAlcC&&_anAlcK===k) return _anAlcC;
-    _anAlcC=new Set(almList().map(a=>a.clave)); _anAlcC.add(DIST()); _anAlcK=k; return _anAlcC;
+    _anAlcC=new Set(almList().map(a=>a.clave).filter(a=>!anEsDist(a))); _anAlcC.add(DIST());   // los distribuidores nunca entran a los cálculos _anAlcK=k; return _anAlcC;
   }
   return (typeof txGolfoSet==="function")?txGolfoSet():new Set([DIST()]);
 }
 const anAlcanceTxt=()=>anAlcance==="todos"?"Todos los almacenes":"Pacífico Golfo";
-function anGolfoAlms(){ const g=anGolfoSet(), conEx=almacenesConExistencia(); return almList().map(a=>a.clave).filter(a=>g.has(a)&&conEx.has(a)); }
+const anDistList=()=>window.TX_DISTRIBUIDORES||[];
+const anEsDist=a=>anDistList().includes(a);
+// Existencia de un catálogo en los almacenes distribuidores (se muestra como apoyo; no entra a los cálculos de excedente)
+function anDistDe(eCat){ const d=[]; for(const a of anDistList()){ const e=Math.floor(Math.max(0,(eCat&&eCat[a])||0)); if(e>0) d.push({alm:a,ex:e}); } return d.sort((x,y)=>y.ex-x.ex); }
+function anGolfoAlms(){ const g=anGolfoSet(), conEx=almacenesConExistencia(); return almList().map(a=>a.clave).filter(a=>g.has(a)&&conEx.has(a)&&!anEsDist(a)); }
 
 function anConsAlm(alm){
   if(!anTieneMensual(alm)) return DB.consumos?.[alm]||{};
@@ -1021,6 +1026,11 @@ const AN_CRIT_NIV={ag:["r","Agotado"],mc:["r","Muy crítico"],cr:["a","Crítico"
 let anCritNgN={};   // nombre genérico → cuántos catálogos tiene
 const anCritBtn=(cat,need)=>{ const sel=anCritSel[cat]; if(sel){ const t=Object.values(sel.tomas).reduce((a,b)=>a+b,0), n=Object.keys(sel.tomas).length; return `<div class="an-crit-plan-t">✓ Elegido: ${anCritF(t)} de ${n} almacén${n===1?"":"es"}${t<sel.need?" (falta "+anCritF(sel.need-t)+")":""} <button type="button" class="linkish an-crit-ori" data-c="${cat}" data-n="${need}">Editar</button></div>`; }
   return `<div style="margin-top:5px"><button type="button" class="btn an-crit-ori" data-c="${cat}" data-n="${need}">Elegir de dónde</button></div>`; };
+const anCritDistTxt=(d,n)=>d.slice(0,n||4).map(x=>x.alm+" "+Math.round(x.ex).toLocaleString("es-MX")).join(" · ")+(d.length>(n||4)?" · +"+(d.length-(n||4))+" más":"");
+// Los distribuidores solo se consultan cuando el material está crítico (y no lo cubre un sustituto): es para saber a quién pedirle apoyo.
+const anCritDistVis=r=>r.critico&&!r.cubierto&&r.distTot>0;
+const anCritDistTd=r=>{ if(!anCritDistVis(r)) return '<td class="r num">—</td>';
+  return `<td class="r num" style="white-space:normal;min-width:120px"><b>${anCritF(r.distTot)}</b><small class="an-sub">${anEsc(anCritDistTxt(r.dist))}</small></td>`; };
 const anCritF=n=>n==null||isNaN(n)?"—":Math.round(n).toLocaleString("es-MX");
 const anCritM=n=>n==null?"S/C":(Math.round(n*10)/10).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1});
 function anCritCalc(){
@@ -1035,13 +1045,13 @@ function anCritCalc(){
       const ex=Math.max(0,eCat[a]||0); exO+=ex;
       if(ex>0){ const e=Math.floor((cpm>0?Math.max(0,ex-umb*cpm):ex)+1e-9); exc+=e; if(e>0) orig.push({alm:a,ex,cpm,exceso:e,mInv:cpm>0?ex/cpm:null}); }
     }
-    const exD=Math.max(0,eCat[D]||0), cpm=cpmD+cpmO, ng=ngDe(cat);
+    const exD=Math.max(0,eCat[D]||0), cpm=cpmD+cpmO, ng=ngDe(cat), dist=anDistDe(eCat);
     if(ng&&ng!=="SIN SUSTITUTO"){ const g=(grp[ng] ||= {cpm:0,ex:0,exD:0}); g.cpm+=cpm; g.ex+=exD+exO; g.exD+=exD; }
     orig.sort((x,y)=>y.exceso-x.exceso);
     const gk=(ng&&ng!=="SIN SUSTITUTO")?ng:"§"+cat;
-    { const solo=gk[0]==="§"; if(!solo||cpm>0||exD+exO>0){ const G=(GR[gk] ||= {ng:solo?"":ng,solo,mi:[]}); G.mi.push({cat,cpmD,cpmO,cpm,exD,exO,exc,orig}); } }
+    { const solo=gk[0]==="§"; if(!solo||cpm>0||exD+exO>0){ const G=(GR[gk] ||= {ng:solo?"":ng,solo,mi:[]}); G.mi.push({cat,cpmD,cpmO,cpm,exD,exO,exc,orig,dist}); } }
     if(cpm<=0) continue;
-    filas.push({cat,ng,cpmD,cpmO,cpm,exD,exO,exc,orig});
+    filas.push({cat,ng,cpmD,cpmO,cpm,exD,exO,exc,orig,dist,distTot:dist.reduce((s,x)=>s+x.ex,0)});
   }
   const R1=x=>Math.round(x*10)/10;
   const fin=(r)=>{   // cálculos comunes a catálogo y grupo
@@ -1065,14 +1075,16 @@ function anCritCalc(){
   // ---- grupos por Nombre Genérico (un catálogo sin sustitutos es su propio grupo) ----
   const grupos=[];
   for(const k in GR){
-    const G=GR[k]; let cpmD=0,cpmO=0,exD=0,exO=0,exc=0; const om={}, areas=new Set();
+    const G=GR[k]; let cpmD=0,cpmO=0,exD=0,exO=0,exc=0; const om={}, areas=new Set(), dm={};
     for(const mi of G.mi){ cpmD+=mi.cpmD; cpmO+=mi.cpmO; exD+=mi.exD; exO+=mi.exO; exc+=mi.exc;
       for(const o of mi.orig) om[o.alm]=(om[o.alm]||0)+o.exceso;
+      for(const d of mi.dist) dm[d.alm]=(dm[d.alm]||0)+d.ex;
       const mm=mat(mi.cat); mi.desc=mm.desc||""; mi.um=mm.um||""; mi.area=mm.area||"Sin clasificar"; areas.add(mi.area); }
     const cpm=cpmD+cpmO;
     if(cpm<=0 && (G.solo||exD+exO<=0)) continue;   // un catálogo suelto sin consumo no es un grupo; un nombre genérico sin existencia ni consumo tampoco
     G.mi.sort((a,b)=>a.cat.localeCompare(b.cat));
     const r={key:k,ng:G.ng,solo:G.solo,mi:G.mi,nCat:G.mi.length,nCons:G.mi.filter(x=>x.cpm>0).length,areas:[...areas].sort(),cpmD,cpmO,cpm,exD,exO,exc,
+      dist:Object.entries(dm).map(([alm,ex])=>({alm,ex})).sort((a,b)=>b.ex-a.ex), distTot:Object.values(dm).reduce((a,b)=>a+b,0),
       orig:Object.entries(om).map(([alm,exceso])=>({alm,exceso})).sort((a,b)=>b.exceso-a.exceso)};
     if(cpm>0){ fin(r); r.cubierto=false; r.niv=!r.critico?"ok":r.ex<=0?"ag":r.m<U/2-1e-9?"mc":"cr"; r.accion=!r.critico?"":textoAccion(r); }
     else { r.ex=esD?exD:exD+exO; r.mG=null; r.mD=null; r.m=null; r.sug=0; r.traer=0; r.falta=0; r.critico=false; r.cubierto=false; r.niv="sc"; r.accion=""; }
@@ -1161,7 +1173,7 @@ function anCritPintar(recalc){
     <th class="r" style="white-space:normal;min-width:72px;line-height:1.2" title="Existencia de ${D} ÷ CPM Pacífico Golfo">Meses inv. ${D}</th>
     <th class="r" style="white-space:normal;min-width:72px;line-height:1.2" title="Piezas para llegar al stock objetivo (${obj} meses × CPM Pacífico Golfo − existencia de ${alc})">Cantidad sugerida</th>
     <th class="r" style="white-space:normal;min-width:72px;line-height:1.2" title="Excedente de los almacenes (por encima de ${anCritInfo.umb} meses de su consumo) que se puede recuperar">Se puede recuperar</th>
-    <th class="r" style="white-space:normal;min-width:72px;line-height:1.2" title="Lo que no cubre el excedente: hay que comprar o conseguirlo fuera de Pacífico Golfo">Falta reponer</th>
+    <th class="r" style="white-space:normal;min-width:72px;line-height:1.2" title="Lo que no cubre el excedente: hay que comprar o conseguirlo fuera de Pacífico Golfo">Falta reponer</th><th class="r" style="white-space:normal;min-width:100px;line-height:1.2" title="Solo para materiales críticos: cuánto tiene cada almacén distribuidor, para pedirles apoyo. No entra en ningún cálculo.">En distribuidores</th>
     </tr></thead><tbody>${vis.map(r=>{ const [cl,lab]=AN_CRIT_NIV[r.niv];
       const who=r.traer>0?`<small class="an-sub">${r.orig.slice(0,4).map(o=>o.alm+" "+anCritF(o.exceso)).join(" · ")}${r.orig.length>4?" …":""}</small>`:"";
       return `<tr><td><span class="an-badge ${cl}">${lab}</span></td><td class="num">${r.cat}</td>
@@ -1170,7 +1182,7 @@ function anCritPintar(recalc){
       <td class="r num">${anCritM(r.cpm)}</td><td class="r num">${anCritF(r.exD+r.exO)}</td>
       <td ${hl(r.mG,!esD)}>${anCritM(r.mG)}</td><td class="r num">${anCritF(r.exD)}</td><td ${hl(r.mD,esD)}>${anCritM(r.mD)}</td>
       <td class="r num"><b>${r.critico?anCritF(r.sug):"—"}</b></td><td class="r num">${r.critico&&r.traer>0?anCritF(r.traer):"—"}</td>
-      <td class="r num" style="${r.critico&&!r.cubierto&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&!r.cubierto&&r.falta>0?anCritF(r.falta):"—"}</td></tr>`; }).join("")}</tbody></table>${filas.length>vis.length?`<div style="padding:10px;text-align:center"><button class="btn" id="an-crit-mas">Mostrar ${AN_LOTE} más (${(filas.length-vis.length).toLocaleString("es-MX")} restantes)</button></div>`:""}`;
+      <td class="r num" style="${r.critico&&!r.cubierto&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&!r.cubierto&&r.falta>0?anCritF(r.falta):"—"}</td>${anCritDistTd(r)}</tr>`; }).join("")}</tbody></table>${filas.length>vis.length?`<div style="padding:10px;text-align:center"><button class="btn" id="an-crit-mas">Mostrar ${AN_LOTE} más (${(filas.length-vis.length).toLocaleString("es-MX")} restantes)</button></div>`:""}`;
   document.getElementById("an-crit-mas")?.addEventListener("click",()=>{ anCritLim+=AN_LOTE; anCritPintar(false); });
   anCritEnlazar(wrap);
 }
@@ -1203,9 +1215,9 @@ function anCritPintarG(wrap,rs){
       <td style="font-size:12px;min-width:210px;max-width:260px;white-space:normal">${esc(r.accion)||"—"}${who}${!r.critico?"":(r.mi.length===1?anCritBtn(r.mi[0].cat,r.sug):`<small class="an-sub">Abre el grupo ▸ y elige de dónde conseguir cada catálogo</small>`)}</td>
       <td class="r num">${anCritM(r.cpm)}</td><td class="r num">${anCritF(r.exD+r.exO)}</td>${celM(r.mG,!esD)}<td class="r num">${anCritF(r.exD)}</td>${celM(r.mD,esD)}
       <td class="r num"><b>${r.critico?anCritF(r.sug):"—"}</b></td><td class="r num">${r.critico&&r.traer>0?anCritF(r.traer):"—"}</td>
-      <td class="r num" style="${r.critico&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&r.falta>0?anCritF(r.falta):"—"}</td></tr>`;
-    if(exp&&abierto) h+=`<tr class="an-crit-det"><td></td><td colspan="10" style="padding:6px 10px 12px 26px;background:#fbfcfe"><table style="width:100%;font-size:12px"><thead><tr><th>Catálogo</th><th>Descripción</th><th>UM</th><th class="r">CPM Pacífico Golfo</th><th class="r">Exist. Pacífico Golfo</th><th class="r">Meses inv. Pacífico Golfo</th><th class="r">Exist. ${D}</th><th class="r">Meses inv. ${D}</th><th class="r">Excedente en almacenes</th><th></th></tr></thead><tbody>${
-      r.mi.map(m=>`<tr><td class="num">${m.cat}</td><td style="white-space:normal">${esc(m.desc)}</td><td>${esc(m.um)}</td><td class="r num">${m.cpm>0?anCritM(m.cpm):"Sin consumo"}</td><td class="r num">${anCritF(m.exD+m.exO)}</td><td class="r num">${m.cpm>0?anCritM((m.exD+m.exO)/m.cpm):"S/C"}</td><td class="r num">${anCritF(m.exD)}</td><td class="r num">${m.cpm>0?anCritM(m.exD/m.cpm):"S/C"}</td><td class="r num">${m.exc>0?anCritF(m.exc):"—"}</td><td style="white-space:normal;min-width:130px">${r.critico?anCritBtn(m.cat,r.sug):""}</td></tr>`).join("")}</tbody></table></td></tr>`;
+      <td class="r num" style="${r.critico&&r.falta>0?"color:#a12626;font-weight:700":""}">${r.critico&&r.falta>0?anCritF(r.falta):"—"}</td>${anCritDistTd(r)}</tr>`;
+    if(exp&&abierto) h+=`<tr class="an-crit-det"><td></td><td colspan="11" style="padding:6px 10px 12px 26px;background:#fbfcfe"><table style="width:100%;font-size:12px"><thead><tr><th>Catálogo</th><th>Descripción</th><th>UM</th><th class="r">CPM Pacífico Golfo</th><th class="r">Exist. Pacífico Golfo</th><th class="r">Meses inv. Pacífico Golfo</th><th class="r">Exist. ${D}</th><th class="r">Meses inv. ${D}</th><th class="r">Excedente en almacenes</th><th class="r">En distribuidores</th><th></th></tr></thead><tbody>${
+      r.mi.map(m=>`<tr><td class="num">${m.cat}</td><td style="white-space:normal">${esc(m.desc)}</td><td>${esc(m.um)}</td><td class="r num">${m.cpm>0?anCritM(m.cpm):"Sin consumo"}</td><td class="r num">${anCritF(m.exD+m.exO)}</td><td class="r num">${m.cpm>0?anCritM((m.exD+m.exO)/m.cpm):"S/C"}</td><td class="r num">${anCritF(m.exD)}</td><td class="r num">${m.cpm>0?anCritM(m.exD/m.cpm):"S/C"}</td><td class="r num">${m.exc>0?anCritF(m.exc):"—"}</td><td class="r num" style="white-space:normal">${m.dist.length&&r.critico?anEsc(anCritDistTxt(m.dist,3)):"—"}</td><td style="white-space:normal;min-width:130px">${r.critico?anCritBtn(m.cat,r.sug):""}</td></tr>`).join("")}</tbody></table></td></tr>`;
     return h; };
   wrap.innerHTML=`<table><thead><tr><th>Nivel</th><th>Nombre genérico</th><th>Qué hacer</th>
     ${TH} title="Consumo mensual de TODOS los catálogos del grupo en todo Pacífico Golfo, últimos ${N} meses">CPM Pacífico Golfo</th>
@@ -1214,7 +1226,7 @@ function anCritPintarG(wrap,rs){
     ${TH}>Exist. ${D}</th>${TH} title="Existencia del grupo en ${D} ÷ CPM del grupo en Pacífico Golfo">Meses inv. ${D}</th>
     ${TH} title="Piezas para llegar al stock objetivo (${obj} meses × CPM del grupo − existencia de ${alc}). Los catálogos de un mismo grupo se pueden sustituir.">Cantidad sugerida</th>
     ${TH} title="Excedente de los almacenes (por encima de ${anCritInfo.umb} meses de su consumo) que se puede recuperar">Se puede recuperar</th>
-    ${TH} title="Lo que no cubre el excedente: hay que comprar o conseguirlo fuera de Pacífico Golfo">Falta reponer</th>
+    ${TH} title="Lo que no cubre el excedente: hay que comprar o conseguirlo fuera de Pacífico Golfo">Falta reponer</th><th class="r" style="white-space:normal;min-width:100px;line-height:1.2" title="Solo para materiales críticos: cuánto tiene cada almacén distribuidor, para pedirles apoyo. No entra en ningún cálculo.">En distribuidores</th>
     </tr></thead><tbody>${vis.map(filaHTML).join("")}</tbody></table>${filas.length>vis.length?`<div style="padding:10px;text-align:center"><button class="btn" id="an-crit-mas">Mostrar ${AN_LOTE} más (${(filas.length-vis.length).toLocaleString("es-MX")} restantes)</button></div>`:""}`;
   document.getElementById("an-crit-mas")?.addEventListener("click",()=>{ anCritLim+=AN_LOTE; anCritPintar(false); });
   anCritEnlazar(wrap);
@@ -1275,6 +1287,7 @@ function anCritConstruirXLSXG(EJ,opts){
     [5,6,7].forEach(k=>g(k).numFmt="#,##0.0"); [8,9,10,13,14,15,16].forEach(k=>g(k).numFmt="#,##0"); [11,12].forEach(k=>{ g(k).numFmt="0.0"; g(k).alignment={horizontal:"right"}; });
     [2,4,17,18].forEach(k=>g(k).alignment={wrapText:true,vertical:"top"});
   });
+  anCritXlDist(sM,HM,M0,filas,NC,F,fill,bord);
   const bg=(c,fc,b)=>({font:{color:{argb:"FF"+fc},bold:!!b},fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
   const eq=t=>[`"${t}"`];
   sM.addConditionalFormatting({ref:`A${M0}:A${MN}`,rules:[
@@ -1285,7 +1298,7 @@ function anCritConstruirXLSXG(EJ,opts){
   sM.addConditionalFormatting({ref:`${colMes}${M0}:${colMes}${MN}`,rules:[{type:"expression",formulae:[`AND(ISNUMBER(${colMes}${M0}),${colMes}${M0}<UmbralCritico)`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:5}]});
   sM.addConditionalFormatting({ref:`P${M0}:P${MN}`,rules:[{type:"expression",formulae:[`AND(P${M0}>0,A${M0}<>"No crítico")`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:6}]});
   sM.views=[{showGridLines:false,state:"frozen",xSplit:2,ySplit:HM}];
-  if(filas.length) sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:NC}};
+  if(filas.length) sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:NC+2}};
   // ---------- CATÁLOGOS DEL GRUPO ----------
   sC.mergeCells("A1:L1"); sC.getCell("A1").value="Catálogos de cada nombre genérico"; sC.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sC.getRow(1).height=28;
   sC.mergeCells("A2:L2"); sC.getCell("A2").value="Aquí está el detalle por catálogo de los grupos de la primera hoja, en el mismo orden. Sirve para saber qué catálogo concreto tiene la existencia o el consumo."; sC.getCell("A2").font={name:F,size:10,italic:true,color:{argb:"FF475569"}}; sC.getRow(2).height=22;
@@ -1338,11 +1351,12 @@ function anCritOrigenes(cat,fuera){
   const N=anVentana(), obj=anMStk(), umb=Math.max(anUmb(),obj), D=DIST(), eCat=DB.existencias?.[cat]||{}, g=anGolfoSet();
   const lista=[];
   for(const a in eCat){ if(a===D) continue; const ex=Math.floor(Math.max(0,eCat[a]||0)); if(ex<=0) continue;
-    const dentro=g.has(a); if(!dentro&&!fuera) continue;
+    const dist=anEsDist(a), dentro=g.has(a)&&!dist; if(!dentro&&!fuera&&!dist) continue;
+    if(dist){ lista.push({alm:a,nombre:anNombre(a),ex,cpm:0,mInv:null,exceso:0,dentro:false,dist:true}); continue; }   // distribuidor: solo apoyo, sin excedente
     const cpm=Math.max(0,anCons(a,cat))/N, exceso=Math.min(ex,Math.floor((cpm>0?Math.max(0,ex-umb*cpm):ex)+1e-9));
-    lista.push({alm:a,nombre:anNombre(a),ex,cpm,mInv:cpm>0?ex/cpm:null,exceso,dentro}); }
-  lista.sort((x,y)=>y.exceso-x.exceso||y.ex-x.ex);
-  return {lista,umb,hayFuera:Object.keys(eCat).some(a=>a!==D&&(eCat[a]||0)>0&&!g.has(a)),exD:Math.floor(Math.max(0,eCat[D]||0))};
+    lista.push({alm:a,nombre:anNombre(a),ex,cpm,mInv:cpm>0?ex/cpm:null,exceso,dentro,dist:false}); }
+  lista.sort((x,y)=>(x.dist?1:0)-(y.dist?1:0)||y.exceso-x.exceso||y.ex-x.ex);
+  return {lista,umb,hayFuera:Object.keys(eCat).some(a=>a!==D&&(eCat[a]||0)>0&&!g.has(a)&&!anEsDist(a)),exD:Math.floor(Math.max(0,eCat[D]||0))};
 }
 function anCritAbrir(cat,need0){
   document.getElementById("anm-root")?.remove();
@@ -1366,8 +1380,8 @@ function anCritAbrir(cat,need0){
   bk.querySelector("#anm-cerrar").onclick=cerrar;
   const total=()=>Object.values(tomas).reduce((a,b)=>a+b,0);
   const pintarResumen=()=>{
-    const S=total(), falta=Math.max(0,need-S), sobra=Math.max(0,S-need);
-    bk.querySelector("#anm-f").innerHTML=`<span class="anm-chip">Necesito: ${F(need)}</span><span class="anm-chip ${S>0?"ok":""}">Elegido: ${F(S)}</span>
+    const S=total(), falta=Math.max(0,need-S), sobra=Math.max(0,S-need), Sd=Object.keys(tomas).filter(anEsDist).reduce((a,k)=>a+tomas[k],0);
+    bk.querySelector("#anm-f").innerHTML=`<span class="anm-chip">Necesito: ${F(need)}</span><span class="anm-chip ${S>0?"ok":""}">Elegido: ${F(S)}</span>${Sd>0?`<span class="anm-chip">De distribuidores: ${F(Sd)}</span>`:""}
       ${need>0?(falta>0?`<span class="anm-chip mal">Todavía falta: ${F(falta)}</span>`:`<span class="anm-chip ok">${sobra>0?"Cubierto (sobran "+F(sobra)+")":"Cubierto"}</span>`):""}
       <span style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn" id="anm-borrar" ${guard?"":"style='display:none'"}>Quitar elección</button><button type="button" class="btn" id="anm-cancel">Cancelar</button><button type="button" class="btn pri" id="anm-ok" ${S>0?"":"disabled"}>Guardar elección</button></span>`;
     bk.querySelector("#anm-cancel").onclick=cerrar;
@@ -1386,7 +1400,10 @@ function anCritAbrir(cat,need0){
     bk.querySelector("#anm-top").insertAdjacentHTML("beforeend",`<span style="flex-basis:100%;font-size:12px;color:var(--an-mut)">«Disponible» es lo que cada almacén puede ceder sin quedar por debajo de ${o.umb} meses de su propio consumo. Puedes tomar más, pero el almacén se queda corto: la columna «Le quedan» te avisa.</span>`);
     if(!o.lista.length){ body.innerHTML=`<div style="padding:26px;text-align:center;color:var(--an-mut)">Ningún almacén de ${fuera?"la base":"Pacífico Golfo"} tiene existencia de este catálogo (aparte de ${D}).<br>Habría que reponerlo (compra) o conseguirlo fuera.</div>`; }
     else body.innerHTML=`<table><thead><tr><th>Almacén</th><th>Existencia</th><th title="Consumo promedio mensual del almacén (últimos ${N} meses)">Consumo mensual</th><th title="Existencia ÷ consumo mensual">Meses de stock hoy</th><th title="Lo que tiene por encima de ${o.umb} meses de su consumo; se puede sacar sin dejarlo corto">Disponible (excedente)</th><th>Cuánto tomar</th><th title="Meses de stock que le quedan al almacén">Le quedan (meses)</th></tr></thead><tbody>${
-      o.lista.map(x=>{ const t=tomas[x.alm]||0; const md=x.cpm>0?(x.ex-t)/x.cpm:null;
+      o.lista.map((x,ix)=>{ const t=tomas[x.alm]||0; const md=x.cpm>0?(x.ex-t)/x.cpm:null;
+        const sep=(x.dist&&(ix===0||!o.lista[ix-1].dist))?`<tr class="anm-sep"><td colspan="7">Almacenes distribuidores · pedir apoyo<span>No se calcula excedente ni se reparte solo: tú decides cuánto pedir.</span></td></tr>`:"";
+        if(x.dist) return sep+`<tr class="${t>0?"sel":""}" data-a="${x.alm}"><td><b>${x.alm}</b> · ${esc(x.nombre)}<span class="anm-warn">Distribuidor</span></td><td>${F(x.ex)}</td><td>—</td><td>—</td><td>—</td>
+        <td><input type="number" class="anm-q" min="0" max="${x.ex}" step="1" data-a="${x.alm}" value="${t||""}" placeholder="0">${t>0?`<span class="anm-warn">Pedir apoyo</span>`:""}</td><td>—</td></tr>`;
         return `<tr class="${t>0?"sel":""}" data-a="${x.alm}"><td><b>${x.alm}</b> · ${esc(x.nombre)}${x.dentro?"":'<span class="anm-warn">Fuera de Pacífico Golfo</span>'}</td><td>${F(x.ex)}</td><td>${x.cpm>0?anCritM(x.cpm):"Sin consumo"}</td><td>${x.mInv==null?"S/C":anCritM(x.mInv)}</td>
         <td><b>${F(x.exceso)}</b>${x.exceso>0?` <button type="button" class="linkish anm-todo" data-a="${x.alm}" data-v="${x.exceso}" title="Tomar todo el excedente">usar</button>`:""}</td>
         <td><input type="number" class="anm-q" min="0" max="${x.ex}" step="1" data-a="${x.alm}" value="${t||""}" placeholder="0">${t>x.exceso?`<span class="anm-warn">Toma más de su excedente</span>`:""}</td>
@@ -1398,7 +1415,7 @@ function anCritAbrir(cat,need0){
     bk.querySelector("#anm-need").onchange=e=>{ need=Math.max(0,Math.round(parseFloat(e.target.value)||0)); setTimeout(pintarResumen,0); };
     bk.querySelector("#anm-auto").onclick=()=>{ for(const a in tomas) delete tomas[a]; let resto=need; for(const x of o.lista){ if(resto<=0) break; const t=Math.min(x.exceso,resto); if(t>0){ tomas[x.alm]=t; resto-=t; } } pintar(); };
     bk.querySelector("#anm-limpia").onclick=()=>{ for(const a in tomas) delete tomas[a]; pintar(); };
-    bk.querySelector("#anm-fuera")?.addEventListener("change",e=>{ fuera=e.target.checked; if(!fuera) for(const a of Object.keys(tomas)) if(!anGolfoSet().has(a)) delete tomas[a]; pintar(); });
+    bk.querySelector("#anm-fuera")?.addEventListener("change",e=>{ fuera=e.target.checked; if(!fuera) for(const a of Object.keys(tomas)) if(!anGolfoSet().has(a)&&!anEsDist(a)) delete tomas[a]; pintar(); });
     pintarResumen();
   };
   pintar();
@@ -1412,7 +1429,7 @@ function anCritPlanFilas(){
     const alms=Object.keys(sel.tomas).filter(a=>por[a]&&sel.tomas[a]>0);
     const total=alms.reduce((s,a)=>s+Math.min(sel.tomas[a],por[a].ex),0);
     alms.forEach((a,i)=>{ const x=por[a], t=Math.min(sel.tomas[a],x.ex), md=x.cpm>0?(x.ex-t)/x.cpm:null;
-      out.push({cat,desc:m.desc||"",um:m.um||"",need:sel.need,total,falta:Math.max(0,sel.need-total),primera:i===0,alm:a,nombre:x.nombre,ex:x.ex,exceso:x.exceso,t,mAntes:x.mInv,mDesp:md,aviso:t>x.exceso?"Toma más de su excedente":(md!=null&&md<o.umb?"Lo deja con pocos meses":""),fuera:!x.dentro}); });
+      out.push({cat,desc:m.desc||"",um:m.um||"",need:sel.need,total,falta:Math.max(0,sel.need-total),primera:i===0,alm:a,nombre:x.nombre+(x.dist?" (distribuidor · pedir apoyo)":""),ex:x.ex,exceso:x.exceso,t,mAntes:x.mInv,mDesp:md,aviso:x.dist?"Apoyo de distribuidor: pedir autorización":t>x.exceso?"Toma más de su excedente":(md!=null&&md<o.umb?"Lo deja con pocos meses":""),fuera:!x.dentro&&!x.dist}); });
   }
   return out;
 }
@@ -1430,12 +1447,12 @@ function anCritCopiarTabla(){
   if(!filas.length){ alert("No hay filas con los filtros actuales."); return; }
   const nv=r=>AN_CRIT_NIV[r.niv][1], m=x=>x==null?"S/C":Math.round(x*10)/10, q=x=>Math.round(x), c2=x=>Math.round(x*100)/100;
   const H=g?["Nivel","Nombre genérico","Catálogos","Qué hacer"]:["Nivel","Catálogo","Descripción","Qué hacer"];
-  H.push("CPM Pacífico Golfo","Exist. Pacífico Golfo","Meses inv. Pacífico Golfo","Exist. "+D,"Meses inv. "+D,"Cantidad sugerida","Se puede recuperar","Falta reponer");
+  H.push("CPM Pacífico Golfo","Exist. Pacífico Golfo","Meses inv. Pacífico Golfo","Exist. "+D,"Meses inv. "+D,"Cantidad sugerida","Se puede recuperar","Falta reponer","Total en distribuidores","Existencia por distribuidor");
   const rows=filas.map(r=>{
     const ini=g?[nv(r),r.solo?r.desc:r.ng,r.solo?String(r.cat):r.mi.map(x=>x.cat).join(", "),r.accion||""]:[nv(r),String(r.cat),r.desc,r.accion||""];
-    return ini.concat([c2(r.cpm),q(r.exD+r.exO),m(r.mG),q(r.exD),m(r.mD),r.critico?q(r.sug):"",r.critico&&r.traer>0?q(r.traer):"",r.critico&&(g||!r.cubierto)&&r.falta>0?q(r.falta):""]);
+    return ini.concat([c2(r.cpm),q(r.exD+r.exO),m(r.mG),q(r.exD),m(r.mD),r.critico?q(r.sug):"",r.critico&&r.traer>0?q(r.traer):"",r.critico&&(g||!r.cubierto)&&r.falta>0?q(r.falta):"",anCritDistVis(r)?q(r.distTot):"",anCritDistVis(r)?anCritDistTxt(r.dist,20):""]);
   });
-  anCopiarTablaGen(H,rows,document.getElementById("an-btn-copia-crit"),"Copiar como tabla",[4,5,6,7,8,9,10,11]);
+  anCopiarTablaGen(H,rows,document.getElementById("an-btn-copia-crit"),"Copiar como tabla",[4,5,6,7,8,9,10,11,12]);
 }
 // Copia una tabla al portapapeles como tabla (HTML) y como texto separado por tabuladores (para pegar en Excel, correo o Word).
 async function anCopiarTablaGen(H,rows,btn,t0,numCols){
@@ -1475,6 +1492,16 @@ function anCritHojaPlan(wb){
   ws.autoFilter={from:{row:4,column:1},to:{row:4,column:14}};
 }
 
+// Dos columnas fijas al final de los Excel de Críticos: lo que hay en distribuidores (apoyo)
+function anCritXlDist(sM,HM,M0,filas,NC,F,fill,bord){
+  const H=["Total en distribuidores","Existencia por distribuidor (apoyo)"], W=[14,42];
+  const notas=["Solo para materiales críticos: existencia total del material en los almacenes distribuidores (La Perla, Viveros, Monterrey, Chihuahua, Guadalajara, Hermosillo, Celaya, Villahermosa). No entra en ningún cálculo.","Cuánto tiene cada distribuidor (de mayor a menor). Sirve para pedir apoyo en los críticos que el excedente de los almacenes no alcanza a cubrir. Dato fijo al exportar."];
+  H.forEach((t,k)=>{ const c=sM.getCell(HM,NC+1+k); c.value=t; c.font={name:F,size:10,bold:true,color:{argb:"FFFFFFFF"}}; c.fill=fill("15803D"); c.alignment={wrapText:true,vertical:"middle",horizontal:"center"}; c.border=bord; sM.getColumn(NC+1+k).width=W[k];
+    try{ c.note={texts:[{text:notas[k],font:{name:F,size:10}}]}; }catch(e){} });
+  filas.forEach((r,i)=>{ const row=M0+i, a=sM.getCell(row,NC+1), b=sM.getCell(row,NC+2);
+    a.value=anCritDistVis(r)?r.distTot:0; a.numFmt='#,##0;-#,##0;"—"'; a.font={name:F,size:10,bold:true}; a.border=bord; a.alignment={horizontal:"right",vertical:"top"};
+    b.value=anCritDistVis(r)?anCritDistTxt(r.dist,20):""; b.font={name:F,size:10}; b.border=bord; b.alignment={wrapText:true,vertical:"top"}; });
+}
 let _anCritOcupado=false;
 async function anCritExportarExcel(){
   if(_anCritOcupado) return;
@@ -1547,6 +1574,7 @@ function anCritConstruirXLSX(EJ,opts){
     [7,8,9].forEach(k=>g(k).numFmt="#,##0.0"); [10,11,12,15,16,17,18].forEach(k=>g(k).numFmt="#,##0"); [13,14,19].forEach(k=>{ g(k).numFmt="0.0"; g(k).alignment={horizontal:"right"}; });
     g(20).alignment={wrapText:true,vertical:"top"}; g(21).alignment={wrapText:true,vertical:"top"};
   });
+  anCritXlDist(sM,HM,M0,filas,NC,F,fill,bord);
   const bg=(c,fc,b)=>({font:{color:{argb:"FF"+fc},bold:!!b},fill:{type:"pattern",pattern:"solid",bgColor:{argb:"FF"+c},fgColor:{argb:"FF"+c}}});
   const rngA=`A${M0}:A${MN}`, eq=t=>[`"${t}"`];
   sM.addConditionalFormatting({ref:rngA,rules:[
@@ -1558,7 +1586,7 @@ function anCritConstruirXLSX(EJ,opts){
   sM.addConditionalFormatting({ref:`${colMes}${M0}:${colMes}${MN}`,rules:[{type:"expression",formulae:[`AND(ISNUMBER(${colMes}${M0}),${colMes}${M0}<UmbralCritico)`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:6}]});
   sM.addConditionalFormatting({ref:`R${M0}:R${MN}`,rules:[{type:"expression",formulae:[`AND(R${M0}>0,A${M0}<>"Cubierto por sustituto",A${M0}<>"No crítico")`],style:{font:{color:{argb:"FFA12626"},bold:true}},priority:7}]});
   sM.views=[{showGridLines:false,state:"frozen",xSplit:3,ySplit:HM}];
-  if(filas.length) sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:NC}};
+  if(filas.length) sM.autoFilter={from:{row:HM,column:1},to:{row:HM,column:NC+2}};
   // ---------- RESUMEN ----------
   sR.getColumn(1).width=34; sR.getColumn(2).width=12; sR.getColumn(3).width=12; sR.getColumn(4).width=12; sR.getColumn(5).width=12; sR.getColumn(6).width=12; sR.getColumn(7).width=70;
   sR.mergeCells("A1:G1"); sR.getCell("A1").value="Resumen y cómo leer este Excel"; sR.getCell("A1").font={name:F,size:16,bold:true,color:{argb:"FF"+AZUL}}; sR.getRow(1).height=28;
