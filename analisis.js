@@ -157,6 +157,7 @@ const AN_CSS = `
 .an .anm-body tr.sel td{background:#f2f7ff}
 .an .anm-body input.anm-q{width:88px;text-align:right;height:30px;border:1px solid var(--an-line);border-radius:7px;padding:0 8px;font:inherit;font-weight:700}
 .an .anm-body input.anm-q:focus,.an .anm-top input:focus{outline:2px solid #9dc0ee;border-color:#0a4ea3}
+.an .an-ngchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.an .an-ngchips-t{font-size:12px;color:var(--an-mut)}.an .an-ngchip{display:inline-flex;align-items:center;gap:6px;background:#e8f0fe;color:#0a4ea3;border:1px solid #c5d6f5;border-radius:999px;padding:3px 4px 3px 10px;font-size:12px;font-weight:600;max-width:340px;white-space:nowrap}.an .an-ngchip i{font-style:normal;font-weight:400;color:#475569}.an .an-ngchip button{border:0;background:#c5d6f5;color:#0a4ea3;border-radius:50%;width:18px;height:18px;line-height:16px;cursor:pointer;font-size:13px;padding:0}
 .an .anm-sep td{background:#eef6ee;color:#166534;font-weight:700;font-size:12px;padding:6px 10px}.an .anm-sep td span{font-weight:400;color:#475569;margin-left:10px}
 .an .anm-warn{display:block;font-size:11px;color:#8a5a00;font-weight:600;margin-top:2px}
 .an .anm-f{padding:12px 20px;border-top:1px solid var(--an-line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
@@ -347,10 +348,12 @@ function modAnalisis(){
           <option value="sus">Cubiertos por sustituto</option><option value="rep">Los que hay que reponer</option><option value="todo">Todos (críticos o no, con o sin consumo)</option></select></label>
         <label class="an-f"><span>Área</span><select id="an-crit-area"><option value="">Todas</option>${AREAS.concat(["Sin clasificar"]).map(a=>`<option>${a}</option>`).join("")}</select></label>
         <label class="an-f"><span>Nombre genérico</span><input type="search" id="an-crit-ng" list="an-crit-nglist" placeholder="Elige de la lista o escribe…" autocomplete="off" style="min-width:250px"><datalist id="an-crit-nglist"></datalist></label>
+        <label class="an-f"><span>&nbsp;</span><button type="button" class="btn" id="an-crit-ngadd" title="Agrega a la selección todos los nombres genéricos que coinciden con lo escrito (por ejemplo «CABLE» para ver todos los cables)" disabled>Agregar coincidentes</button></label>
         <label class="an-f"><span>Catálogos por grupo</span><select id="an-crit-multi" title="Los grupos con 2 o más catálogos son los que se pueden agrupar como sustitutos"><option value="">Todos</option><option value="2">2 o más (se pueden agrupar)</option><option value="1">Solo 1 catálogo</option></select></label>
         <label class="an-f"><span>Ordenar por</span><select id="an-crit-ord"><option value="meses">Más críticos primero</option><option value="demanda">Mayor consumo</option><option value="cantidad">Más piezas por reponer</option><option value="cat">Catálogo</option></select></label>
       </div>
       <div class="an-meta" id="an-crit-ng-info" style="margin:-4px 0 8px"></div>
+      <div id="an-crit-ngchips" class="an-ngchips"></div>
       <div id="an-crit-plan"></div>
       <div id="an-crit-resumen"></div>
       <div class="panel"><div class="panel-head"><h2>Panorama de materiales críticos</h2><span class="pill" id="an-crit-count"></span></div>
@@ -499,9 +502,12 @@ function modAnalisis(){
     $("#an-crit-umb")?.addEventListener("change",()=>{ const v=parseFloat($("#an-crit-umb").value); anCritUmb=isFinite(v)&&v>0?Math.min(12,v):1; $("#an-crit-umb").value=anCritUmb; anCritLim=AN_LOTE; anCritPintar(true); });
     $("#an-crit-buscar")?.addEventListener("input",redib);
     ["#an-crit-niv","#an-crit-area","#an-crit-ord","#an-crit-multi"].forEach(q=>$(q)?.addEventListener("change",redib));
-    $("#an-crit-ng")?.addEventListener("input",()=>{ const v=$("#an-crit-ng").value.trim().toLowerCase(), g=anCritGrupos.find(x=>!x.solo&&x.ng.toLowerCase()===v);
-      if(g){ $("#an-crit-niv").value="todo"; anCritAbierto.add(g.key); }   // al elegir uno de la lista se ve completo: todos sus catálogos, críticos o no
-      redib(); });
+    // Selección múltiple de nombres genéricos: se eligen de la lista (o con «Agregar coincidentes») y quedan como etiquetas.
+    $("#an-crit-ng")?.addEventListener("input",()=>{ anCritNgAddBtn(); redib(); });
+    $("#an-crit-ng")?.addEventListener("change",()=>{ const v=$("#an-crit-ng").value.trim().toLowerCase(), g=anCritGrupos.find(x=>!x.solo&&x.ng.toLowerCase()===v);
+      if(g){ anCritNGSel.add(g.ng); $("#an-crit-ng").value=""; if(anCritNGSel.size===1){ $("#an-crit-niv").value="todo"; anCritAbierto.add(g.key); } anCritPintarChips(); anCritNgAddBtn(); redib(); } });
+    $("#an-crit-ngadd")?.addEventListener("click",()=>{ const m=anCritNgCoinc(); if(!m.length) return; m.forEach(g=>anCritNGSel.add(g.ng)); $("#an-crit-ng").value=""; anCritPintarChips(); anCritNgAddBtn(); redib(); });
+    anCritPintarChips(); anCritNgAddBtn();
     $("#an-btn-exp-crit")?.addEventListener("click",anCritExportarExcel);
     $("#an-btn-copia-crit")?.addEventListener("click",anCritCopiarTabla);
   }
@@ -1111,7 +1117,21 @@ function anCritFiltradas(){
         : (a,b)=>O[a.niv]-O[b.niv] || (a.m??1e9)-(b.m??1e9) || b.cpm-a.cpm);
   return f;
 }
+let anCritNGSel=new Set();   // nombres genéricos elegidos (varios a la vez)
+function anCritNgCoinc(){ const v=(document.getElementById("an-crit-ng")?.value||"").trim().toLowerCase(); if(v.length<2) return [];
+  return anCritGrupos.filter(g=>!g.solo&&g.ng.toLowerCase().includes(v)&&!anCritNGSel.has(g.ng)); }
+function anCritNgAddBtn(){ const b=document.getElementById("an-crit-ngadd"); if(!b) return; const n=anCritNgCoinc().length; b.disabled=!n; b.textContent=n?`Agregar los ${n} que coinciden`:"Agregar coincidentes"; }
+function anCritPintarChips(){
+  const el=document.getElementById("an-crit-ngchips"); if(!el) return;
+  const sel=[...anCritNGSel].filter(n=>anCritGrupos.some(g=>!g.solo&&g.ng===n)).sort((a,b)=>a.localeCompare(b,"es"));
+  anCritNGSel=new Set(sel);
+  if(!sel.length){ el.innerHTML=""; return; }
+  el.innerHTML=`<span class="an-ngchips-t">Nombres genéricos elegidos (${sel.length}):</span>`+sel.map(n=>`<span class="an-ngchip" title="${anEsc(n)}">${anEsc(n)} <i>${anCritNgN[n]||1}</i><button type="button" data-q="${anEsc(n)}" aria-label="Quitar ${anEsc(n)}">×</button></span>`).join("")+`<button type="button" class="linkish" id="an-ngchips-clr">Quitar todos</button>`;
+  el.querySelectorAll(".an-ngchip button").forEach(b=>b.onclick=()=>{ anCritNGSel.delete(b.dataset.q); anCritPintarChips(); anCritNgAddBtn(); anCritPintar(false); });
+  el.querySelector("#an-ngchips-clr").onclick=()=>{ anCritNGSel.clear(); anCritPintarChips(); anCritNgAddBtn(); anCritPintar(false); };
+}
 function anCritFiltroNG(ng){
+  if(anCritNGSel.size&&!anCritNGSel.has(ng)) return false;
   const v=(document.getElementById("an-crit-ng")?.value||"").trim().toLowerCase(), mu=document.getElementById("an-crit-multi")?.value||"";
   if(v){ const n=String(ng||"").toLowerCase(), exacto=Object.keys(anCritNgN).some(k=>k.toLowerCase()===v); if(!n||(exacto?n!==v:!n.includes(v))) return false; }
   if(mu){ const c=ng?anCritNgN[ng]||1:1; if(mu==="2"&&c<2) return false; if(mu==="1"&&c>1) return false; }
@@ -1138,7 +1158,7 @@ function anCritLlenarNG(){
   const dl=document.getElementById("an-crit-nglist"); if(!dl) return;
   dl.innerHTML=anCritGrupos.filter(g=>!g.solo).sort((a,b)=>a.ng.localeCompare(b.ng)).map(g=>`<option value="${anEsc(g.ng)}" label="${g.nCat} catálogo${g.nCat===1?"":"s"} · ${AN_CRIT_NIV[g.niv][1]}"></option>`).join("");
   const n=anCritGrupos.filter(g=>!g.solo).length, m=anCritGrupos.filter(g=>!g.solo&&g.nCat>1).length, el=document.getElementById("an-crit-ng-info");
-  if(el) el.textContent=`${n} nombres genéricos · ${m} con 2 o más catálogos (se pueden agrupar)`;
+  if(el) el.textContent=`${n} nombres genéricos · ${m} con 2 o más catálogos (se pueden agrupar) · puedes elegir varios a la vez`;
 }
 function anCritEnlazar(wrap){ wrap.querySelectorAll(".an-crit-ori").forEach(b=>b.onclick=e=>{ e.stopPropagation(); anCritAbrir(b.dataset.c,+b.dataset.n); }); anCritPlanBar(); }
 function anCritPintar(recalc){
